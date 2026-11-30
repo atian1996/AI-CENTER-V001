@@ -102,9 +102,33 @@ export const CompetitionDetailView: React.FC<CompetitionDetailViewProps> = ({ co
     }
   };
 
+  const isAigcTrack = (track: MatchTrackItem): boolean => {
+    const combined = `${track.typeTag || ''} ${track.name || ''}`.toLowerCase();
+    return (
+      track.typeTag === 'AIGC生成赛' ||
+      combined.includes('aigc') ||
+      combined.includes('生成赛') ||
+      combined.includes('内容创作赛')
+    );
+  };
+
+  const buildAigcRaceUrl = (track: MatchTrackItem, view?: 'race' | 'hall'): string => {
+    const url = new URL(window.location.href);
+    url.search = '';
+    url.searchParams.set('standalone', 'aigc-race');
+    url.searchParams.set('competitionId', competition.id);
+    url.searchParams.set('trackId', track.id);
+    if (view === 'hall') {
+      url.searchParams.set('view', 'hall');
+    }
+    return url.toString();
+  };
+
   const handleEnterMatch = (track: MatchTrackItem) => {
-    const targetUrl = track.targetUrl || getCompetitionLinkByType(track.typeTag || track.name);
-    showToast(`正在跳转进入【${track.name}】官方参赛平台...`);
+    const targetUrl = isAigcTrack(track)
+      ? buildAigcRaceUrl(track)
+      : track.targetUrl || getCompetitionLinkByType(track.typeTag || track.name);
+    showToast(`正在新窗口进入【${track.name}】比赛详情页...`);
     window.open(targetUrl, '_blank', 'noopener,noreferrer');
   };
 
@@ -231,16 +255,17 @@ export const CompetitionDetailView: React.FC<CompetitionDetailViewProps> = ({ co
       </div>
 
       {/* 赛事多 TAB 导航切换栏 */}
-      <div id="competition-detail-tabs-bar" className="bg-white rounded-2xl border border-slate-200/90 p-2 shadow-2xs">
-        <div className="flex flex-wrap items-center gap-2">
+      <div id="competition-detail-tabs-bar" className="border-b border-[#EAEAEA]">
+        <div className="flex flex-wrap items-center gap-7">
           {/* TAB 1: 赛事介绍 (固定存在) */}
           <button
             id="tab-competition-intro"
+            type="button"
             onClick={() => setActiveTabId('intro')}
-            className={`px-5 py-2.5 rounded-xl text-xs font-black transition-all flex items-center gap-2 cursor-pointer ${
+            className={`relative pb-3 pt-1 px-0.5 -mb-px text-[14px] border-b-2 transition-colors flex items-center gap-1.5 cursor-pointer bg-transparent ${
               activeTabId === 'intro'
-                ? 'bg-indigo-600 text-white shadow-md shadow-indigo-200 scale-[1.02]'
-                : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
+                ? 'border-[#1A1A1A] text-[#000000] font-bold'
+                : 'border-transparent text-[#666666] font-normal hover:text-[#1A1A1A]'
             }`}
           >
             <Trophy className="w-4 h-4" />
@@ -255,11 +280,12 @@ export const CompetitionDetailView: React.FC<CompetitionDetailViewProps> = ({ co
               <button
                 key={track.id}
                 id={`tab-match-track-${track.id}`}
+                type="button"
                 onClick={() => setActiveTabId(track.id)}
-                className={`px-5 py-2.5 rounded-xl text-xs font-black transition-all flex items-center gap-2 cursor-pointer ${
+                className={`relative pb-3 pt-1 px-0.5 -mb-px text-[14px] border-b-2 transition-colors flex items-center gap-1.5 cursor-pointer bg-transparent ${
                   isActive
-                    ? 'bg-indigo-600 text-white shadow-md shadow-indigo-200 scale-[1.02]'
-                    : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
+                    ? 'border-[#1A1A1A] text-[#000000] font-bold'
+                    : 'border-transparent text-[#666666] font-normal hover:text-[#1A1A1A]'
                 }`}
               >
                 <span>{displayTabName}</span>
@@ -435,11 +461,6 @@ export const CompetitionDetailView: React.FC<CompetitionDetailViewProps> = ({ co
                       alt={activeTrack.name} 
                       className="w-full h-full object-cover"
                     />
-                    <div className="absolute top-1.5 left-1.5">
-                      <span className={`text-[10px] font-extrabold px-2 py-0.5 rounded-md border shadow-2xs ${getTypeTagStyle(activeTrack.typeTag)}`}>
-                        {activeTrack.typeTag}
-                      </span>
-                    </div>
                   </div>
 
                   {/* 比赛名称与元信息 */}
@@ -464,34 +485,64 @@ export const CompetitionDetailView: React.FC<CompetitionDetailViewProps> = ({ co
 
                 {/* 操作按钮区 */}
                 <div className="flex flex-wrap items-center gap-3 w-full md:w-auto shrink-0 pt-3 md:pt-0 border-t md:border-t-0 border-slate-100">
-                  {/* 所有比赛都有【进入比赛】按钮 */}
-                  <button
-                    id={`enter-match-btn-${activeTrack.id}`}
-                    onClick={() => handleEnterMatch(activeTrack)}
-                    className="flex-1 md:flex-initial px-6 py-2.5 rounded-xl bg-gradient-to-r from-indigo-600 to-indigo-700 hover:from-indigo-500 hover:to-indigo-600 text-white text-xs font-black shadow-md shadow-indigo-200 flex items-center justify-center gap-2 cursor-pointer transition transform active:scale-95"
-                  >
-                    <Play className="w-4 h-4 fill-white" />
-                    <span>进入比赛</span>
-                    <ExternalLink className="w-3.5 h-3.5" />
-                  </button>
-
-                  {/* AIGC生成赛和AI产品创新赛额外增加【作品阅览】按钮 */}
-                  {(activeTrack.typeTag === 'AIGC生成赛' || activeTrack.typeTag === 'AI产品创新赛') && (
-                    <button
-                      id={`view-works-btn-${activeTrack.id}`}
-                      onClick={() => {
-                        const el = document.getElementById('match-featured-works-section');
-                        if (el) {
-                          el.scrollIntoView({ behavior: 'smooth' });
-                        } else {
-                          showToast('正在加载当前赛道作品阅览库...');
-                        }
-                      }}
-                      className="flex-1 md:flex-initial px-5 py-2.5 rounded-xl bg-white border border-purple-200 hover:border-purple-400 hover:bg-purple-50 text-purple-700 text-xs font-bold shadow-2xs flex items-center justify-center gap-2 cursor-pointer transition"
+                  {/* 所有比赛都有【进入比赛】按钮（AIGC生成赛使用原生新窗口链接直达复刻页面） */}
+                  {isAigcTrack(activeTrack) ? (
+                    <a
+                      id={`enter-match-btn-${activeTrack.id}`}
+                      href={buildAigcRaceUrl(activeTrack)}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      onClick={() => showToast(`正在新窗口打开【${activeTrack.name}】比赛详情页...`)}
+                      className="flex-1 md:flex-initial px-6 py-2.5 rounded-xl bg-gradient-to-r from-indigo-600 to-indigo-700 hover:from-indigo-500 hover:to-indigo-600 text-white text-xs font-black shadow-md shadow-indigo-200 flex items-center justify-center gap-2 cursor-pointer transition transform active:scale-95"
                     >
-                      <Eye className="w-4 h-4 text-purple-600" />
-                      <span>作品阅览 ({activeTrack.featuredWorks?.length || 0})</span>
+                      <Play className="w-4 h-4 fill-white" />
+                      <span>进入比赛</span>
+                      <ExternalLink className="w-3.5 h-3.5" />
+                    </a>
+                  ) : (
+                    <button
+                      id={`enter-match-btn-${activeTrack.id}`}
+                      onClick={() => handleEnterMatch(activeTrack)}
+                      className="flex-1 md:flex-initial px-6 py-2.5 rounded-xl bg-gradient-to-r from-indigo-600 to-indigo-700 hover:from-indigo-500 hover:to-indigo-600 text-white text-xs font-black shadow-md shadow-indigo-200 flex items-center justify-center gap-2 cursor-pointer transition transform active:scale-95"
+                    >
+                      <Play className="w-4 h-4 fill-white" />
+                      <span>进入比赛</span>
+                      <ExternalLink className="w-3.5 h-3.5" />
                     </button>
+                  )}
+
+                  {/* AIGC生成赛新窗口直达作品阅览大厅，AI产品创新赛保留页内滚动定位 */}
+                  {(activeTrack.typeTag === 'AIGC生成赛' || activeTrack.typeTag === 'AI产品创新赛') && (
+                    isAigcTrack(activeTrack) ? (
+                      <a
+                        id={`view-works-btn-${activeTrack.id}`}
+                        href={buildAigcRaceUrl(activeTrack, 'hall')}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        onClick={() => showToast(`正在新窗口打开【${activeTrack.name}】作品阅览大厅...`)}
+                        className="flex-1 md:flex-initial px-5 py-2.5 rounded-xl bg-white border border-purple-200 hover:border-purple-400 hover:bg-purple-50 text-purple-700 text-xs font-bold shadow-2xs flex items-center justify-center gap-2 cursor-pointer transition"
+                      >
+                        <Eye className="w-4 h-4 text-purple-600" />
+                        <span>作品阅览 ({activeTrack.featuredWorks?.length || 0})</span>
+                        <ExternalLink className="w-3 h-3 opacity-70" />
+                      </a>
+                    ) : (
+                      <button
+                        id={`view-works-btn-${activeTrack.id}`}
+                        onClick={() => {
+                          const el = document.getElementById('match-featured-works-section');
+                          if (el) {
+                            el.scrollIntoView({ behavior: 'smooth' });
+                          } else {
+                            showToast('正在加载当前赛道作品阅览库...');
+                          }
+                        }}
+                        className="flex-1 md:flex-initial px-5 py-2.5 rounded-xl bg-white border border-purple-200 hover:border-purple-400 hover:bg-purple-50 text-purple-700 text-xs font-bold shadow-2xs flex items-center justify-center gap-2 cursor-pointer transition"
+                      >
+                        <Eye className="w-4 h-4 text-purple-600" />
+                        <span>作品阅览 ({activeTrack.featuredWorks?.length || 0})</span>
+                      </button>
+                    )
                   )}
                 </div>
 
@@ -580,12 +631,24 @@ export const CompetitionDetailView: React.FC<CompetitionDetailViewProps> = ({ co
                   <p className="text-[11px] text-slate-300 leading-relaxed">
                     参赛选手拉起【算力工坊】GPU 容器可直接挂载官方评测镜像，免去配环境困扰。
                   </p>
-                  <button
-                    onClick={() => handleEnterMatch(activeTrack)}
-                    className="w-full sm:w-auto px-6 py-2 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 text-xs font-black shadow-xs cursor-pointer transition"
-                  >
-                    立即进入参赛平台
-                  </button>
+                  {isAigcTrack(activeTrack) ? (
+                    <a
+                      href={buildAigcRaceUrl(activeTrack)}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      onClick={() => showToast(`正在新窗口打开【${activeTrack.name}】比赛详情页...`)}
+                      className="inline-flex items-center justify-center w-full sm:w-auto px-6 py-2 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 text-xs font-black shadow-xs cursor-pointer transition"
+                    >
+                      立即进入参赛平台
+                    </a>
+                  ) : (
+                    <button
+                      onClick={() => handleEnterMatch(activeTrack)}
+                      className="w-full sm:w-auto px-6 py-2 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 text-xs font-black shadow-xs cursor-pointer transition"
+                    >
+                      立即进入参赛平台
+                    </button>
+                  )}
                 </div>
 
               </div>

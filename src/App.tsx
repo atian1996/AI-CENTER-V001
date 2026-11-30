@@ -35,6 +35,7 @@ import { AgentTrialPageView } from './components/marketplace/AgentTrialPageView'
 import { ScreencastPlayerView } from './components/admin/screencast/ScreencastPlayerView';
 import { OpcCommunityNetworkPage } from './components/opc/OpcCommunityNetworkPage';
 import { StandalonePageHeader } from './components/common/StandalonePageHeader';
+import { AigcRaceStandalonePage } from './components/creative/AigcRaceStandalonePage';
 
 const AppContent: React.FC = () => {
   const { 
@@ -142,6 +143,16 @@ const AppContent: React.FC = () => {
     return (
       <>
         <OpcCommunityNetworkPage />
+        <Toast />
+      </>
+    );
+  }
+
+  // 独立窗口模式：在新浏览器窗口打开 AIGC生成赛 比赛详情与作品阅览大厅
+  if (standalonePage === 'aigc-race') {
+    return (
+      <>
+        <AigcRaceStandalonePage />
         <Toast />
       </>
     );
