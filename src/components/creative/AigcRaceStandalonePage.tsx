@@ -36,6 +36,7 @@ interface AigcWorkItem {
   summary: string;
   submitTime: string;
   status: WorkReviewStatus;
+  reviewComment: string;
   author: string;
   duration: string;
   views: number;
@@ -118,6 +119,7 @@ const INITIAL_WORKS: AigcWorkItem[] = [
       '以时间为可折叠的视觉介质，通过多段 AI 形变转场与人脸跨年龄一致性控制，将地质变迁与生命记忆编织于同一镜头的时空折叠中。',
     submitTime: '2026-11-28 14:01',
     status: '通过',
+    reviewComment: '审核通过，画面美学质量、镜头叙事节奏与 AI 无缝形变转场表现突出，符合命题核心立意。',
     author: 'atian01',
     duration: '04:02',
     views: 128,
@@ -137,6 +139,7 @@ const INITIAL_WORKS: AigcWorkItem[] = [
       '将算法信息流具象为无限循环的镜面空间与数据壁垒，通过多重平行剪辑与电子音向交响乐的渐进转折，隐喻打破数字孤岛的精神觉醒。',
     submitTime: '2026-11-28 14:15',
     status: '待审核',
+    reviewComment: '作品已进入专家初审队列，正在核验成片分辨率、AI 生成占比与工具链说明，预计 24 小时内反馈结果。',
     author: 'atian01',
     duration: '11:34',
     views: 94,
@@ -156,6 +159,7 @@ const INITIAL_WORKS: AigcWorkItem[] = [
       '以写实冷暖光影与三维重建技术复刻正在消失的街角报刊亭与清晨菜场，融合环境白噪音合成，唤醒数字时代人们对“物理附近”的温度记忆。',
     submitTime: '2026-11-28 13:58',
     status: '不通过',
+    reviewComment: '审核不通过：附加信息中缺少核心分镜生成工具链说明，且片尾 15 秒存在非 AI 实拍素材占比超限情况，请补充说明并修改后重新提交。',
     author: 'atian01',
     duration: '00:20',
     views: 63,
@@ -166,6 +170,46 @@ const INITIAL_WORKS: AigcWorkItem[] = [
       '以冷暖自然光影重建老城街角报刊亭与清晨菜市场的温情烟火气，融合环境白噪音合成，唤起数字时代人们对“物理附近”的情感连接。',
     coverImage:
       'https://images.unsplash.com/photo-1477959858617-67f85cf4f1df?w=800&auto=format&fit=crop&q=80'
+  },
+  {
+    id: 'aigc-work-4',
+    theme: '时间的褶皱',
+    title: '《白昼尽头的钟表匠》',
+    summary:
+      '运用微距延时与子弹时间 AI 动效，呈现古老机械钟楼在百年风化与未来光年跃迁之间的诗意交错。',
+    submitTime: '2026-11-28 11:20',
+    status: '通过',
+    reviewComment: '审核通过，光影质感与时间凝结节奏掌控精准，音画契合度高。',
+    author: 'lin_studio',
+    duration: '03:18',
+    views: 81,
+    votes: 2,
+    reviewScore: 86.5,
+    aiTools: 'Flux.1, Runway Gen-3, Suno AI',
+    creativeNote:
+      '通过微距生长与逆向腐蚀动效，将机械齿轮的微观刻度与城市百年变迁压缩进三分钟的沉浸影像。',
+    coverImage:
+      'https://images.unsplash.com/photo-1518770660439-4636190af475?w=800&auto=format&fit=crop&q=80'
+  },
+  {
+    id: 'aigc-work-5',
+    theme: '回声边界',
+    title: '《算法之外的第七扇窗》',
+    summary:
+      '以极简建筑几何与超现实流体粒子勾勒信息茧房的透明边界，记录主角穿透数据矩阵重新看见真实天空的瞬间。',
+    submitTime: '2026-11-28 09:42',
+    status: '通过',
+    reviewComment: '审核通过，视觉符号高度统一，艺术概念与主题契合紧密。',
+    author: 'echo_lab',
+    duration: '02:54',
+    views: 72,
+    votes: 1,
+    reviewScore: 84.2,
+    aiTools: 'Midjourney V6, Luma Dream Machine, Udio',
+    creativeNote:
+      '用单色几何空间象征算法推荐的重复回响，在尾声引入自然光谱打破封闭视域。',
+    coverImage:
+      'https://images.unsplash.com/photo-1451187580459-43490279c0fa?w=800&auto=format&fit=crop&q=80'
   }
 ];
 
@@ -259,10 +303,11 @@ export const AigcRaceStandalonePage: React.FC = () => {
   const [filterTheme, setFilterTheme] = useState<string>('全部命题');
   const [sortBy, setSortBy] = useState<SortOption>('votes');
   const [currentPage, setCurrentPage] = useState<number>(1);
-  const pageSize = 8;
+  const pageSize = 10;
 
-  // 作品视频预览弹窗状态
+  // 作品详情弹窗状态（区分：作品阅览大厅预览 / 我的作品审核查看 / 提交草稿预览）
   const [previewWorkId, setPreviewWorkId] = useState<string | null>(null);
+  const [modalMode, setModalMode] = useState<'hall' | 'my-work' | 'draft'>('hall');
   const [draftPreviewWork, setDraftPreviewWork] = useState<AigcWorkItem | null>(null);
   const [isPlayingMock, setIsPlayingMock] = useState<boolean>(false);
   const [mockPlayTime, setMockPlayTime] = useState<number>(0);
@@ -344,12 +389,15 @@ export const AigcRaceStandalonePage: React.FC = () => {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [activeModalWork]);
 
-  const openWorkModal = (workId: string) => {
+  const openWorkModal = (workId: string, mode: 'hall' | 'my-work' = 'hall') => {
     setDraftPreviewWork(null);
+    setModalMode(mode);
     setPreviewWorkId(workId);
     setMockPlayTime(0);
     setIsPlayingMock(false);
-    setWorks((prev) => prev.map((w) => (w.id === workId ? { ...w, views: w.views + 1 } : w)));
+    if (mode === 'hall') {
+      setWorks((prev) => prev.map((w) => (w.id === workId ? { ...w, views: w.views + 1 } : w)));
+    }
   };
 
   const handleVote = (workId: string) => {
@@ -410,6 +458,7 @@ export const AigcRaceStandalonePage: React.FC = () => {
 
   const handlePreviewDraft = () => {
     setPreviewWorkId(null);
+    setModalMode('draft');
     setMockPlayTime(0);
     setIsPlayingMock(false);
     setDraftPreviewWork({
@@ -419,6 +468,7 @@ export const AigcRaceStandalonePage: React.FC = () => {
       summary: formSummary.trim() || '暂未填写作品简介',
       submitTime: '草稿预览',
       status: '待审核',
+      reviewComment: '草稿尚未正式提交，确认提交后将进入评审审核队列。',
       author: 'atian01',
       duration: '03:20',
       views: 0,
@@ -468,6 +518,7 @@ export const AigcRaceStandalonePage: React.FC = () => {
                 summary: formSummary.trim(),
                 submitTime,
                 status: '待审核',
+                reviewComment: '作品修改已重新提交，正在等待评审团队重新审核。',
                 aiTools: formAiTools.trim(),
                 creativeNote: formCreativeNote.trim(),
                 videoUrl: uploadedVideoUrl || w.videoUrl
@@ -485,6 +536,7 @@ export const AigcRaceStandalonePage: React.FC = () => {
         summary: formSummary.trim(),
         submitTime,
         status: '待审核',
+        reviewComment: '作品已提交至初审队列，预计 24 小时内反馈审核意见。',
         author: 'atian01',
         duration: '02:45',
         views: 0,
@@ -1116,7 +1168,7 @@ export const AigcRaceStandalonePage: React.FC = () => {
                               <div className="inline-flex items-center gap-4 text-[13px]">
                                 <button
                                   type="button"
-                                  onClick={() => openWorkModal(w.id)}
+                                  onClick={() => openWorkModal(w.id, 'my-work')}
                                   className="text-[#1A1A1A] hover:underline font-medium cursor-pointer"
                                 >
                                   查看
@@ -1159,7 +1211,7 @@ export const AigcRaceStandalonePage: React.FC = () => {
            ===================================================================== */
         <>
           <header className="w-full bg-[#FFFFFF] border-b border-[#EAEAEA]">
-            <div className="max-w-[1160px] mx-auto px-6 pt-6">
+            <div className="max-w-[1360px] mx-auto px-6 pt-6">
               {/* 顶部轻说明与返回比赛页 */}
               <div className="flex items-center justify-between gap-4">
                 <div className="text-[12px] text-[#666666]">作品展播与观众投票</div>
@@ -1221,7 +1273,7 @@ export const AigcRaceStandalonePage: React.FC = () => {
             </div>
           </header>
 
-          <main className="max-w-[1160px] mx-auto px-6 py-7 pb-16">
+          <main className="max-w-[1360px] mx-auto px-6 py-7 pb-16">
             {/* ==================== 子页签 1：全部作品 ==================== */}
             {hallTab === 'all-works' && (
               <div className="space-y-6">
@@ -1288,13 +1340,13 @@ export const AigcRaceStandalonePage: React.FC = () => {
                   </div>
                 </div>
 
-                {/* 作品卡片网格（6px 圆角、1px #EAEAEA 边框、去阴影、保留原始彩色封面） */}
+                {/* 作品卡片网格（一行 5 个卡片、6px 圆角、1px #EAEAEA 边框、去阴影、保留原始彩色封面） */}
                 {pagedHallWorks.length > 0 ? (
-                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4">
                     {pagedHallWorks.map((work) => (
                       <div
                         key={work.id}
-                        onClick={() => openWorkModal(work.id)}
+                        onClick={() => openWorkModal(work.id, 'hall')}
                         className="group bg-[#FFFFFF] rounded-[6px] border border-[#EAEAEA] hover:border-[#CCCCCC] overflow-hidden cursor-pointer transition-colors flex flex-col"
                       >
                         {/* 封面图：始终保持原始彩色展示 */}
@@ -1307,30 +1359,30 @@ export const AigcRaceStandalonePage: React.FC = () => {
                           <div className="absolute inset-0 bg-black/15 group-hover:bg-black/5 transition-colors" />
 
                           {/* 左上角时长 */}
-                          <span className="absolute top-2.5 left-2.5 px-1.5 py-0.5 rounded-[2px] bg-black/65 text-[#FFFFFF] text-[11px] font-mono tabular-nums">
+                          <span className="absolute top-2 left-2 px-1.5 py-0.5 rounded-[2px] bg-black/65 text-[#FFFFFF] text-[10.5px] font-mono tabular-nums">
                             {work.duration}
                           </span>
 
                           {/* 右上角命题 */}
-                          <span className="absolute top-2.5 right-2.5 px-2 py-0.5 rounded-[2px] bg-black/65 text-[#FFFFFF] text-[11px]">
+                          <span className="absolute top-2 right-2 px-1.5 py-0.5 rounded-[2px] bg-black/65 text-[#FFFFFF] text-[10.5px]">
                             {work.theme}
                           </span>
 
                           {/* 中央极简播放图标 */}
                           <div className="absolute inset-0 flex items-center justify-center">
-                            <div className="w-10 h-10 rounded-[4px] bg-black/55 border border-white/30 flex items-center justify-center group-hover:bg-[#1A1A1A] transition-colors">
-                              <Play className="w-4 h-4 text-[#FFFFFF] fill-[#FFFFFF] ml-0.5" />
+                            <div className="w-9 h-9 rounded-[4px] bg-black/55 border border-white/30 flex items-center justify-center group-hover:bg-[#1A1A1A] transition-colors">
+                              <Play className="w-3.5 h-3.5 text-[#FFFFFF] fill-[#FFFFFF] ml-0.5" />
                             </div>
                           </div>
                         </div>
 
                         {/* 卡片正文与底部克制数据栏 */}
-                        <div className="p-4 flex-1 flex flex-col justify-between">
+                        <div className="p-3.5 flex-1 flex flex-col justify-between">
                           <div>
-                            <h3 className="text-[14px] font-bold text-[#1A1A1A] truncate">
+                            <h3 className="text-[13px] font-bold text-[#1A1A1A] truncate">
                               {work.title}
                             </h3>
-                            <p className="mt-1.5 text-[12px] text-[#666666] leading-[1.6] line-clamp-2">
+                            <p className="mt-1.5 text-[12px] text-[#666666] leading-[1.55] line-clamp-2">
                               {work.summary}
                             </p>
                           </div>
@@ -1536,7 +1588,9 @@ export const AigcRaceStandalonePage: React.FC = () => {
             <div className="px-6 pt-5 pb-4 border-b border-[#EAEAEA] flex items-center justify-between gap-4 shrink-0">
               <div className="min-w-0">
                 <h2 className="text-[18px] font-bold text-[#1A1A1A] truncate">
-                  {activeModalWork.title}
+                  {modalMode === 'my-work'
+                    ? `查看 - ${activeModalWork.title}`
+                    : activeModalWork.title}
                 </h2>
               </div>
               <button
@@ -1555,34 +1609,59 @@ export const AigcRaceStandalonePage: React.FC = () => {
 
             {/* 弹窗正文 */}
             <div className="px-6 py-5 space-y-5 overflow-y-auto">
-              {/* 数据与投票操作行（纯白背景 + 纯黑投票按钮） */}
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div className="flex items-center gap-6 text-[13px] text-[#666666]">
-                  <span className="inline-flex items-center gap-1.5">
-                    <Play className="w-3.5 h-3.5 text-[#999999]" strokeWidth={1.6} />
-                    <span>播放量</span>
-                    <strong className="font-semibold text-[#1A1A1A] tabular-nums">
-                      {activeModalWork.views}
-                    </strong>
-                  </span>
-                  <span className="inline-flex items-center gap-1.5">
-                    <Flame className="w-3.5 h-3.5 text-[#C0392B]" strokeWidth={1.7} />
-                    <span>得票数</span>
-                    <strong className="font-semibold text-[#1A1A1A] tabular-nums">
-                      {activeModalWork.votes}
-                    </strong>
-                  </span>
+              {/* 顶部信息区：区分「我的作品审核查看（状态 + 审核意见）」与「作品阅览大厅预览（播放量 + 得票数 + 投票）」 */}
+              {modalMode === 'my-work' ? (
+                <div className="rounded-[6px] border border-[#EAEAEA] bg-[#F9F9F8] px-4 py-3.5 space-y-2.5 text-[13px]">
+                  <div className="flex items-center gap-6">
+                    <span className="w-20 shrink-0 text-[12px] text-[#666666]">状态</span>
+                    <span
+                      className={`inline-flex items-center px-2 py-0.5 rounded-[2px] text-[12px] font-medium ${getReviewStatusBadgeClass(
+                        activeModalWork.status
+                      )}`}
+                    >
+                      {activeModalWork.status}
+                    </span>
+                  </div>
+                  <div className="flex items-start gap-6">
+                    <span className="w-20 shrink-0 text-[12px] text-[#666666] pt-0.5">审核意见</span>
+                    <span className="flex-1 text-[13px] text-[#1A1A1A] leading-[1.6]">
+                      {activeModalWork.reviewComment}
+                    </span>
+                  </div>
                 </div>
+              ) : modalMode === 'draft' ? (
+                <div className="rounded-[6px] border border-[#EAEAEA] bg-[#F9F9F8] px-4 py-2.5 text-[12px] text-[#666666]">
+                  当前为提交前作品预览，确认提交后将进入评审审核流程。
+                </div>
+              ) : (
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div className="flex items-center gap-6 text-[13px] text-[#666666]">
+                    <span className="inline-flex items-center gap-1.5">
+                      <Play className="w-3.5 h-3.5 text-[#999999]" strokeWidth={1.6} />
+                      <span>播放量</span>
+                      <strong className="font-semibold text-[#1A1A1A] tabular-nums">
+                        {activeModalWork.views}
+                      </strong>
+                    </span>
+                    <span className="inline-flex items-center gap-1.5">
+                      <Flame className="w-3.5 h-3.5 text-[#C0392B]" strokeWidth={1.7} />
+                      <span>得票数</span>
+                      <strong className="font-semibold text-[#1A1A1A] tabular-nums">
+                        {activeModalWork.votes}
+                      </strong>
+                    </span>
+                  </div>
 
-                <button
-                  type="button"
-                  onClick={() => handleVote(activeModalWork.id)}
-                  className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-[4px] bg-[#1A1A1A] hover:bg-[#333333] text-[#FFFFFF] text-[13px] font-medium transition-colors cursor-pointer"
-                >
-                  <Flame className="w-3.5 h-3.5" strokeWidth={1.7} />
-                  <span>为作品投一票</span>
-                </button>
-              </div>
+                  <button
+                    type="button"
+                    onClick={() => handleVote(activeModalWork.id)}
+                    className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-[4px] bg-[#1A1A1A] hover:bg-[#333333] text-[#FFFFFF] text-[13px] font-medium transition-colors cursor-pointer"
+                  >
+                    <Flame className="w-3.5 h-3.5" strokeWidth={1.7} />
+                    <span>为作品投一票</span>
+                  </button>
+                </div>
+              )}
 
               {/* 16:9 视频播放画布 */}
               <div className="w-full aspect-video bg-[#111111] rounded-[6px] overflow-hidden relative flex flex-col justify-between">
@@ -1602,7 +1681,7 @@ export const AigcRaceStandalonePage: React.FC = () => {
                         src={activeModalWork.coverImage}
                         alt={activeModalWork.title}
                         className={`absolute inset-0 w-full h-full object-cover transition-opacity duration-300 ${
-                          isPlayingMock ? 'opacity-85' : 'opacity-45 [filter:grayscale(100%)]'
+                          isPlayingMock ? 'opacity-90' : 'opacity-60'
                         }`}
                       />
                       <div className="relative z-10 text-center space-y-2 select-none">
