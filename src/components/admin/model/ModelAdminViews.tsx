@@ -451,7 +451,6 @@ export const ModelListAdminView: React.FC = () => {
 
     if (editingModel) {
       updateModel(modelPayload.id, modelPayload);
-      if (showToast) showToast(`成功更新模型配置【${modelPayload.name}】`);
     } else {
       // 检查ID重复
       if (models.some(m => m.id === modelPayload.id)) {
@@ -460,7 +459,6 @@ export const ModelListAdminView: React.FC = () => {
         return;
       }
       addModel(modelPayload);
-      if (showToast) showToast(`成功创建并上架大模型【${modelPayload.name}】`);
     }
 
     setIsFormOpen(false);
@@ -600,7 +598,7 @@ export const ModelListAdminView: React.FC = () => {
                           const file = e.target.files?.[0];
                           if (file) {
                             if (file.size > 2 * 1024 * 1024) {
-                              alert('图片文件不能超过 2MB');
+                              showToast('图片文件不能超过 2MB');
                               return;
                             }
                             const reader = new FileReader();
@@ -1871,7 +1869,6 @@ export const ModelListAdminView: React.FC = () => {
                 onClick={() => {
                   deleteModel(deletingModelId);
                   setDeletingModelId(null);
-                  if (showToast) showToast('已彻底删除该模型配置');
                 }}
                 className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-semibold shadow-lg shadow-rose-600/30 transition cursor-pointer"
               >

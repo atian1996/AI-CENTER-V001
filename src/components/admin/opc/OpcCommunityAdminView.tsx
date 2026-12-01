@@ -41,12 +41,15 @@ interface OpcFormDraft {
   name: string;
   province: string;
   city: string;
+  district: string;
   address: string;
   cardSummary: string;
   policyOverview: string;
   policies: Record<OpcPolicyKey, PolicyToggleItem>;
   contactName: string;
   phone: string;
+  contactEmail: string;
+  serviceHours: string;
   sortWeight: string;
 }
 
@@ -99,6 +102,7 @@ const createEmptyDraft = (): OpcFormDraft => ({
   name: '',
   province: '江苏省',
   city: '南京市',
+  district: '',
   address: '',
   cardSummary: '',
   policyOverview: '',
@@ -110,6 +114,8 @@ const createEmptyDraft = (): OpcFormDraft => ({
   },
   contactName: '',
   phone: '',
+  contactEmail: 'opc-service@xctf-ai.cn',
+  serviceHours: '工作日 09:00 - 18:00',
   sortWeight: '0'
 });
 
@@ -138,6 +144,7 @@ const buildDraftFromNode = (node: OpcCommunityNode): OpcFormDraft => {
     name: node.name || '',
     province,
     city: resolvedCity,
+    district: node.district && node.district !== province && node.district !== resolvedCity ? node.district : '',
     address: node.address || '',
     cardSummary: node.cardSummary || node.summary || '',
     policyOverview: node.policyOverview || node.summary || '',
@@ -149,6 +156,8 @@ const buildDraftFromNode = (node: OpcCommunityNode): OpcFormDraft => {
     },
     contactName: node.contactName || '',
     phone: (node.fullPhone || '').replace(/\D/g, ''),
+    contactEmail: node.contactEmail || 'opc-service@xctf-ai.cn',
+    serviceHours: node.serviceHours || '工作日 09:00 - 18:00',
     sortWeight: String(node.sortWeight ?? 0)
   };
 };
@@ -414,9 +423,9 @@ export const OpcCommunityAdminView: React.FC = () => {
     const parsedWeight = Number(draft.sortWeight);
     const sortWeight = Number.isFinite(parsedWeight) ? Math.round(parsedWeight) : 0;
 
-    // 推导区域简称用于前台卡片顶部辅助展示
-    const districtLabel =
-      draft.province === draft.city ? draft.city : `${draft.province}`;
+    const districtLabel = draft.district.trim();
+    const cleanEmail = draft.contactEmail.trim() || 'opc-service@xctf-ai.cn';
+    const cleanServiceHours = draft.serviceHours.trim() || '工作日 09:00 - 18:00';
 
     if (draft.id) {
       setOpcCommunities((prev) =>
@@ -427,7 +436,7 @@ export const OpcCommunityAdminView: React.FC = () => {
             name: trimmedName,
             province: draft.province,
             city: draft.city,
-            district: item.city === draft.city ? item.district : districtLabel,
+            district: districtLabel,
             address: trimmedAddress,
             summary: trimmedCardSummary,
             cardSummary: trimmedCardSummary,
@@ -437,6 +446,8 @@ export const OpcCommunityAdminView: React.FC = () => {
             contactName: trimmedContact,
             fullPhone: cleanPhone,
             maskedPhone,
+            contactEmail: cleanEmail,
+            serviceHours: cleanServiceHours,
             sortWeight
           };
         })
@@ -459,8 +470,8 @@ export const OpcCommunityAdminView: React.FC = () => {
         contactName: trimmedContact,
         fullPhone: cleanPhone,
         maskedPhone,
-        contactEmail: 'opc-service@xctf-ai.cn',
-        serviceHours: '工作日 09:00 - 18:00',
+        contactEmail: cleanEmail,
+        serviceHours: cleanServiceHours,
         qrHint: `扫码添加 ${trimmedName} 专属入驻顾问`,
         status: 'hidden',
         sortWeight,
@@ -858,8 +869,23 @@ export const OpcCommunityAdminView: React.FC = () => {
               </div>
             </div>
 
+            {/* 所在区县/园区（选填，用于前台卡片与详情顶部区域标注） */}
+            <div>
+              <label className="block text-xs font-bold text-slate-200 mb-1.5">
+                所在区县 / 园区
+              </label>
+              <input
+                type="text"
+                maxLength={20}
+                value={draft.district}
+                onChange={(e) => setDraft((prev) => ({ ...prev, district: e.target.value }))}
+                placeholder="例如：建邺区、南山区、海淀区（选填）"
+                className="w-full px-3.5 py-2.5 bg-slate-950 border border-slate-800 rounded-xl text-xs text-white placeholder:text-slate-500 outline-none focus:border-indigo-500 transition"
+              />
+            </div>
+
             {/* 详细地址（必填，100字） */}
-            <div className="md:col-span-2">
+            <div>
               <div className="flex items-center justify-between mb-1.5">
                 <label className="text-xs font-bold text-slate-200">
                   详细地址 <span className="text-rose-400">*</span>
@@ -1076,6 +1102,36 @@ export const OpcCommunityAdminView: React.FC = () => {
                 onChange={(e) => setDraft((prev) => ({ ...prev, sortWeight: e.target.value }))}
                 placeholder="0"
                 className="w-full px-3.5 py-2.5 bg-slate-950 border border-slate-800 rounded-xl text-xs text-white font-mono tabular-nums placeholder:text-slate-500 outline-none focus:border-indigo-500 transition"
+              />
+            </div>
+
+            {/* 电子邮箱 */}
+            <div className="md:col-span-2">
+              <label className="block text-xs font-bold text-slate-200 mb-1.5">
+                联系邮箱
+              </label>
+              <input
+                type="email"
+                maxLength={60}
+                value={draft.contactEmail}
+                onChange={(e) => setDraft((prev) => ({ ...prev, contactEmail: e.target.value }))}
+                placeholder="例如：opc-service@xctf-ai.cn"
+                className="w-full px-3.5 py-2.5 bg-slate-950 border border-slate-800 rounded-xl text-xs text-white placeholder:text-slate-500 outline-none focus:border-indigo-500 transition"
+              />
+            </div>
+
+            {/* 服务时段 */}
+            <div>
+              <label className="block text-xs font-bold text-slate-200 mb-1.5">
+                服务时段
+              </label>
+              <input
+                type="text"
+                maxLength={40}
+                value={draft.serviceHours}
+                onChange={(e) => setDraft((prev) => ({ ...prev, serviceHours: e.target.value }))}
+                placeholder="例如：工作日 09:00 - 18:00"
+                className="w-full px-3.5 py-2.5 bg-slate-950 border border-slate-800 rounded-xl text-xs text-white placeholder:text-slate-500 outline-none focus:border-indigo-500 transition"
               />
             </div>
           </div>

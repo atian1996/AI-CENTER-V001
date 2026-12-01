@@ -8,7 +8,8 @@ import {
   Building2, 
   ChevronRight,
   User,
-  Users
+  Users,
+  Bookmark
 } from 'lucide-react';
 
 export interface UserRegisteredCompetition {
@@ -76,22 +77,48 @@ export const getCompetitionStatusByTime = (startTime: string, endTime: string): 
 };
 
 export const WorkspaceCompetitions: React.FC = () => {
-  const { openCompetitionDetail } = useApp();
-  
-  const [competitionsList] = useState<UserRegisteredCompetition[]>(initialRegisteredCompetitions);
+  const { competitions, followedCompetitionIds, toggleFollowCompetition, openCompetitionDetail } = useApp();
 
   // Filters
   const [statusFilter, setStatusFilter] = useState<'all' | 'unstarted' | 'ongoing' | 'ended'>('all');
   const [typeFilter, setTypeFilter] = useState<string>('all');
   const [searchQuery, setSearchQuery] = useState<string>('');
 
-  // 动态计算每个赛事的实时状态
+  // 从全局实时赛事数据 + 已报名/已关注记录合并生成我的赛事列表（与管理后台赛事状态实时同步）
   const itemsWithComputedStatus = useMemo(() => {
-    return competitionsList.map(item => ({
-      ...item,
-      computedStatus: getCompetitionStatusByTime(item.startTime, item.endTime)
-    }));
-  }, [competitionsList]);
+    const regMap = new Map(initialRegisteredCompetitions.map(item => [item.competitionId, item]));
+    const liveCompMap = new Map(competitions.map(c => [c.id, c]));
+    const combinedIds = Array.from(
+      new Set([
+        ...initialRegisteredCompetitions.map(item => item.competitionId),
+        ...followedCompetitionIds
+      ])
+    );
+
+    return combinedIds
+      .map(compId => {
+        const live = liveCompMap.get(compId);
+        const reg = regMap.get(compId);
+        if (!live && !reg) return null;
+        const startTime = live?.startTime || reg?.startTime || '';
+        const endTime = live?.endTime || reg?.endTime || '';
+        const computedStatus = live?.status || getCompetitionStatusByTime(startTime, endTime);
+        return {
+          id: reg?.id || `user-comp-follow-${compId}`,
+          competitionId: compId,
+          title: live?.title || reg?.title || '未命名赛事',
+          organizer: live?.organizer || reg?.organizer || '官方组委会',
+          typeTags: live?.typeTags || reg?.typeTags || [],
+          startTime,
+          endTime,
+          teamType: reg?.teamType || ('个人参赛' as const),
+          isRegistered: Boolean(reg),
+          isFollowed: followedCompetitionIds.includes(compId),
+          computedStatus
+        };
+      })
+      .filter((item): item is NonNullable<typeof item> => Boolean(item));
+  }, [competitions, followedCompetitionIds]);
 
   // Filtered
   const filteredList = useMemo(() => {
@@ -263,9 +290,17 @@ export const WorkspaceCompetitions: React.FC = () => {
                       
                       {/* 1. 赛事名称 */}
                       <td className="py-4 px-4">
-                        <span className="font-semibold text-[#1A1A1A] leading-snug">
-                          {item.title}
-                        </span>
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span className="font-semibold text-[#1A1A1A] leading-snug">
+                            {item.title}
+                          </span>
+                          {item.isFollowed && (
+                            <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-medium bg-[#F5F5F5] text-[#333333] border border-[#EAEAEA]">
+                              <Bookmark className="w-2.5 h-2.5 fill-[#333333]" />
+                              <span>已关注</span>
+                            </span>
+                          )}
+                        </div>
                       </td>
 
                       {/* 2. 主办单位 */}
@@ -317,14 +352,25 @@ export const WorkspaceCompetitions: React.FC = () => {
 
                       {/* 7. 操作栏 */}
                       <td className="py-4 px-4 text-right whitespace-nowrap">
-                        <button
-                          id={`view-detail-${item.id}`}
-                          onClick={() => openCompetitionDetail(item.competitionId)}
-                          className="px-3 py-1.5 rounded-md bg-white border border-[#D4D4D4] hover:border-[#1A1A1A] hover:bg-[#1A1A1A] text-[#333333] hover:text-white font-medium text-xs transition-all inline-flex items-center gap-1 cursor-pointer"
-                        >
-                          <span>赛事详情</span>
-                          <ChevronRight className="w-3.5 h-3.5" />
-                        </button>
+                        <div className="inline-flex items-center gap-1.5">
+                          {item.isFollowed && !item.isRegistered && (
+                            <button
+                              type="button"
+                              onClick={() => toggleFollowCompetition(item.competitionId)}
+                              className="px-2.5 py-1.5 rounded-md bg-white border border-[#E0E0E0] hover:border-[#999999] text-[#666666] hover:text-[#1A1A1A] font-medium text-xs transition-all cursor-pointer"
+                            >
+                              取消关注
+                            </button>
+                          )}
+                          <button
+                            id={`view-detail-${item.id}`}
+                            onClick={() => openCompetitionDetail(item.competitionId)}
+                            className="px-3 py-1.5 rounded-md bg-white border border-[#D4D4D4] hover:border-[#1A1A1A] hover:bg-[#1A1A1A] text-[#333333] hover:text-white font-medium text-xs transition-all inline-flex items-center gap-1 cursor-pointer"
+                          >
+                            <span>赛事详情</span>
+                            <ChevronRight className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
                       </td>
 
                     </tr>

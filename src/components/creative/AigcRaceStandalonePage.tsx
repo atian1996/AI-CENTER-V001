@@ -23,30 +23,13 @@ import {
   ArrowLeft
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
+import { AigcRaceWorkItem } from '../../types';
 
 type RaceTab = 'guide' | 'themes' | 'submit' | 'my-works';
 type HallTab = 'all-works' | 'leaderboard';
 type SortOption = 'votes' | 'latest' | 'score';
-type WorkReviewStatus = '通过' | '待审核' | '不通过';
-
-interface AigcWorkItem {
-  id: string;
-  theme: string;
-  title: string;
-  summary: string;
-  submitTime: string;
-  status: WorkReviewStatus;
-  reviewComment: string;
-  author: string;
-  duration: string;
-  views: number;
-  votes: number;
-  reviewScore: number;
-  aiTools: string;
-  creativeNote: string;
-  coverImage: string;
-  videoUrl?: string;
-}
+type WorkReviewStatus = AigcRaceWorkItem['status'];
+type AigcWorkItem = AigcRaceWorkItem;
 
 interface ThemeSpec {
   code: string;
@@ -110,109 +93,6 @@ const THEME_SPECS: ThemeSpec[] = [
   }
 ];
 
-const INITIAL_WORKS: AigcWorkItem[] = [
-  {
-    id: 'aigc-work-1',
-    theme: '时间的褶皱',
-    title: '《折叠纪元：两万年一瞬》',
-    summary:
-      '以时间为可折叠的视觉介质，通过多段 AI 形变转场与人脸跨年龄一致性控制，将地质变迁与生命记忆编织于同一镜头的时空折叠中。',
-    submitTime: '2026-11-28 14:01',
-    status: '通过',
-    reviewComment: '审核通过，画面美学质量、镜头叙事节奏与 AI 无缝形变转场表现突出，符合命题核心立意。',
-    author: 'atian01',
-    duration: '04:02',
-    views: 128,
-    votes: 2,
-    reviewScore: 90,
-    aiTools: 'Midjourney V6, Kling AI, Suno AI, Topaz Video AI',
-    creativeNote:
-      '以时间为可折叠的视觉介质，通过多段 AI 形变转场与人脸跨年龄一致性控制，将两万年地质变迁与个体生命记忆编织于同一镜头的时空折叠中。',
-    coverImage:
-      'https://images.unsplash.com/photo-1634017839464-5c339ebe3cb4?w=800&auto=format&fit=crop&q=80'
-  },
-  {
-    id: 'aigc-work-2',
-    theme: '回声边界',
-    title: '《镜面回声室：破壁计划》',
-    summary:
-      '将算法信息流具象为无限循环的镜面空间与数据壁垒，通过多重平行剪辑与电子音向交响乐的渐进转折，隐喻打破数字孤岛的精神觉醒。',
-    submitTime: '2026-11-28 14:15',
-    status: '待审核',
-    reviewComment: '作品已进入专家初审队列，正在核验成片分辨率、AI 生成占比与工具链说明，预计 24 小时内反馈结果。',
-    author: 'atian01',
-    duration: '11:34',
-    views: 94,
-    votes: 2,
-    reviewScore: 87.75,
-    aiTools: 'Midjourney V6, Runway Gen-3, Luma Dream Machine, Udio',
-    creativeNote:
-      '将算法信息流具象为镜面循环空间与流动数据壁垒，通过多重平行剪辑与电子音向交响乐的渐进转折，隐喻打破数字孤岛的精神觉醒。',
-    coverImage:
-      'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?w=800&auto=format&fit=crop&q=80'
-  },
-  {
-    id: 'aigc-work-3',
-    theme: '附近消亡史',
-    title: '《老街报刊亭的最后一个清晨》',
-    summary:
-      '以写实冷暖光影与三维重建技术复刻正在消失的街角报刊亭与清晨菜场，融合环境白噪音合成，唤醒数字时代人们对“物理附近”的温度记忆。',
-    submitTime: '2026-11-28 13:58',
-    status: '不通过',
-    reviewComment: '审核不通过：附加信息中缺少核心分镜生成工具链说明，且片尾 15 秒存在非 AI 实拍素材占比超限情况，请补充说明并修改后重新提交。',
-    author: 'atian01',
-    duration: '00:20',
-    views: 63,
-    votes: 1,
-    reviewScore: 85.8,
-    aiTools: 'Flux.1, 3DGS Reconstruction, Kling AI, ElevenLabs SFX',
-    creativeNote:
-      '以冷暖自然光影重建老城街角报刊亭与清晨菜市场的温情烟火气，融合环境白噪音合成，唤起数字时代人们对“物理附近”的情感连接。',
-    coverImage:
-      'https://images.unsplash.com/photo-1477959858617-67f85cf4f1df?w=800&auto=format&fit=crop&q=80'
-  },
-  {
-    id: 'aigc-work-4',
-    theme: '时间的褶皱',
-    title: '《白昼尽头的钟表匠》',
-    summary:
-      '运用微距延时与子弹时间 AI 动效，呈现古老机械钟楼在百年风化与未来光年跃迁之间的诗意交错。',
-    submitTime: '2026-11-28 11:20',
-    status: '通过',
-    reviewComment: '审核通过，光影质感与时间凝结节奏掌控精准，音画契合度高。',
-    author: 'lin_studio',
-    duration: '03:18',
-    views: 81,
-    votes: 2,
-    reviewScore: 86.5,
-    aiTools: 'Flux.1, Runway Gen-3, Suno AI',
-    creativeNote:
-      '通过微距生长与逆向腐蚀动效，将机械齿轮的微观刻度与城市百年变迁压缩进三分钟的沉浸影像。',
-    coverImage:
-      'https://images.unsplash.com/photo-1518770660439-4636190af475?w=800&auto=format&fit=crop&q=80'
-  },
-  {
-    id: 'aigc-work-5',
-    theme: '回声边界',
-    title: '《算法之外的第七扇窗》',
-    summary:
-      '以极简建筑几何与超现实流体粒子勾勒信息茧房的透明边界，记录主角穿透数据矩阵重新看见真实天空的瞬间。',
-    submitTime: '2026-11-28 09:42',
-    status: '通过',
-    reviewComment: '审核通过，视觉符号高度统一，艺术概念与主题契合紧密。',
-    author: 'echo_lab',
-    duration: '02:54',
-    views: 72,
-    votes: 1,
-    reviewScore: 84.2,
-    aiTools: 'Midjourney V6, Luma Dream Machine, Udio',
-    creativeNote:
-      '用单色几何空间象征算法推荐的重复回响，在尾声引入自然光谱打破封闭视域。',
-    coverImage:
-      'https://images.unsplash.com/photo-1451187580459-43490279c0fa?w=800&auto=format&fit=crop&q=80'
-  }
-];
-
 const ContestantAvatarSvg: React.FC = () => (
   <svg viewBox="0 0 40 40" className="w-8 h-8 shrink-0 rounded-[4px]" aria-hidden="true">
     <rect width="40" height="40" rx="4" fill="#F4F4F3" />
@@ -254,7 +134,21 @@ const getReviewStatusBadgeClass = (status: WorkReviewStatus): string => {
 };
 
 export const AigcRaceStandalonePage: React.FC = () => {
-  const { showToast } = useApp();
+  const {
+    showToast,
+    user,
+    requestConfirm,
+    aigcRaceWorks,
+    setAigcRaceWorks,
+    addAigcRaceWork,
+    updateAigcRaceWork,
+    deleteAigcRaceWork
+  } = useApp();
+
+  const urlCompetitionId = useMemo(() => {
+    const params = new URLSearchParams(window.location.search);
+    return params.get('competitionId') || 'comp-01';
+  }, []);
 
   const initialView = useMemo<'race' | 'hall'>(() => {
     const params = new URLSearchParams(window.location.search);
@@ -265,8 +159,9 @@ export const AigcRaceStandalonePage: React.FC = () => {
   const [raceTab, setRaceTab] = useState<RaceTab>('guide');
   const [hallTab, setHallTab] = useState<HallTab>('all-works');
 
-  // 作品数据集（在「我的作品」「全部作品」「排行榜」之间实时联动）
-  const [works, setWorks] = useState<AigcWorkItem[]>(INITIAL_WORKS);
+  // 作品数据集（跨窗口实时同步至全局状态与管理后台赛事审核）
+  const works = aigcRaceWorks;
+  const setWorks = setAigcRaceWorks;
   const [remainingVotes, setRemainingVotes] = useState<number>(5);
 
   // 倒计时（分钟级展示，去掉秒）
@@ -430,8 +325,16 @@ export const AigcRaceStandalonePage: React.FC = () => {
   };
 
   const handleWithdrawWork = (work: AigcWorkItem) => {
-    setWorks((prev) => prev.filter((w) => w.id !== work.id));
-    showToast(`已撤回作品「${work.title}」`);
+    requestConfirm({
+      title: '确认撤回参赛作品',
+      message: `确定要撤回作品「${work.title}」吗？撤回后该作品将从我的作品列表与作品阅览大厅中移除。`,
+      confirmText: '确认撤回',
+      variant: 'danger',
+      onConfirm: () => {
+        deleteAigcRaceWork(work.id);
+        showToast(`已撤回作品「${work.title}」`);
+      }
+    });
   };
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -508,36 +411,31 @@ export const AigcRaceStandalonePage: React.FC = () => {
     const submitTime = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())} ${pad(now.getHours())}:${pad(now.getMinutes())}`;
 
     if (editingWorkId) {
-      setWorks((prev) =>
-        prev.map((w) =>
-          w.id === editingWorkId
-            ? {
-                ...w,
-                theme: formTheme,
-                title: formTitle.trim(),
-                summary: formSummary.trim(),
-                submitTime,
-                status: '待审核',
-                reviewComment: '作品修改已重新提交，正在等待评审团队重新审核。',
-                aiTools: formAiTools.trim(),
-                creativeNote: formCreativeNote.trim(),
-                videoUrl: uploadedVideoUrl || w.videoUrl
-              }
-            : w
-        )
-      );
+      const existing = works.find((w) => w.id === editingWorkId);
+      updateAigcRaceWork(editingWorkId, {
+        theme: formTheme,
+        title: formTitle.trim(),
+        summary: formSummary.trim(),
+        submitTime,
+        status: '待审核',
+        reviewComment: '作品修改已重新提交，正在等待评审团队重新审核。',
+        aiTools: formAiTools.trim(),
+        creativeNote: formCreativeNote.trim(),
+        videoUrl: uploadedVideoUrl || existing?.videoUrl
+      });
       setEditingWorkId(null);
       showToast('作品修改已重新提交，当前状态为「待审核」');
     } else {
       const newWork: AigcWorkItem = {
         id: `aigc-work-${Date.now()}`,
+        competitionId: urlCompetitionId,
         theme: formTheme,
         title: formTitle.trim(),
         summary: formSummary.trim(),
         submitTime,
         status: '待审核',
         reviewComment: '作品已提交至初审队列，预计 24 小时内反馈审核意见。',
-        author: 'atian01',
+        author: user.name || 'atian01',
         duration: '02:45',
         views: 0,
         votes: 0,
@@ -547,7 +445,7 @@ export const AigcRaceStandalonePage: React.FC = () => {
         coverImage: HERO_BANNER_IMAGE,
         videoUrl: uploadedVideoUrl || undefined
       };
-      setWorks((prev) => [newWork, ...prev]);
+      addAigcRaceWork(newWork);
       showToast('作品提交成功，已进入审核队列');
     }
 

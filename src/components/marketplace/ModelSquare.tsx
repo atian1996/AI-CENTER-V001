@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { useApp } from '../../context/AppContext';
+import { useApp, normalizeModelProviderName } from '../../context/AppContext';
 import { ModelItem } from '../../types';
 import { ModelDetail } from './ModelDetail';
 import { 
@@ -74,56 +74,70 @@ export const ModelSquare: React.FC = () => {
     (topTabModality !== 'all' ? 1 : 0) +
     (searchQuery.trim() ? 1 : 0);
 
+  // 仅展示已上架的模型
+  const publicModels = models.filter(m => !m.status || m.status === '已上架');
+
   // 过滤函数
-  const filteredModels = models.filter(m => {
+  const filteredModels = publicModels.filter(m => {
     // Search Query
     if (searchQuery.trim()) {
       const q = searchQuery.toLowerCase();
-      const matchName = m.name.toLowerCase().includes(q);
-      const matchVendor = m.vendor.toLowerCase().includes(q);
+      const matchName = (m.name || '').toLowerCase().includes(q);
+      const matchVendor = (m.vendor || '').toLowerCase().includes(q);
       const matchDesc = (m.description || '').toLowerCase().includes(q);
       const matchAuthor = (m.author || '').toLowerCase().includes(q);
       if (!matchName && !matchVendor && !matchDesc && !matchAuthor) return false;
     }
 
     if (selectedAuthor !== 'all' && m.author !== selectedAuthor && m.vendor !== selectedAuthor) return false;
-    if (selectedProvider !== 'all' && !m.providerList?.includes(selectedProvider)) return false;
+    if (selectedProvider !== 'all') {
+      const normalizedTarget = normalizeModelProviderName(selectedProvider);
+      const providerPool = [
+        ...(m.providerList || []),
+        ...(m.deploymentProvider ? [m.deploymentProvider] : [])
+      ];
+      const matchedProvider = providerPool.some(
+        p => p === selectedProvider || normalizeModelProviderName(p) === normalizedTarget
+      );
+      if (!matchedProvider) return false;
+    }
     if (selectedInputModality !== 'all' && !m.inputModalities?.includes(selectedInputModality) && m.typeTag !== selectedInputModality) return false;
     
     if (selectedContextLength !== 'all') {
+      const ctxLen = m.contextLength || '';
       if (selectedContextLength === '200K+') {
-        const is200KPlus = m.contextLength.includes('200K') || 
-                           m.contextLength.includes('256K') || 
-                           m.contextLength.includes('1.0M') || 
-                           m.contextLength.includes('1M') ||
-                           m.contextLength.includes('50素材') ||
-                           m.contextLength.includes('50个素材') ||
-                           m.contextLength.includes('500K');
+        const is200KPlus = ctxLen.includes('200K') || 
+                           ctxLen.includes('256K') || 
+                           ctxLen.includes('1.0M') || 
+                           ctxLen.includes('1M') ||
+                           ctxLen.includes('50素材') ||
+                           ctxLen.includes('50个素材') ||
+                           ctxLen.includes('500K');
         if (!is200KPlus) return false;
       } else if (selectedContextLength === '128K+') {
-        const is128KPlus = m.contextLength.includes('128K') || 
-                           m.contextLength.includes('200K') || 
-                           m.contextLength.includes('256K') || 
-                           m.contextLength.includes('1.0M') || 
-                           m.contextLength.includes('1M');
+        const is128KPlus = ctxLen.includes('128K') || 
+                           ctxLen.includes('200K') || 
+                           ctxLen.includes('256K') || 
+                           ctxLen.includes('1.0M') || 
+                           ctxLen.includes('1M');
         if (!is128KPlus) return false;
       } else if (selectedContextLength === '32K+') {
-        const is32KPlus = m.contextLength.includes('32K') || 
-                          m.contextLength.includes('128K') || 
-                          m.contextLength.includes('200K') || 
-                          m.contextLength.includes('256K') || 
-                          m.contextLength.includes('1.0M') || 
-                          m.contextLength.includes('1M');
+        const is32KPlus = ctxLen.includes('32K') || 
+                          ctxLen.includes('128K') || 
+                          ctxLen.includes('200K') || 
+                          ctxLen.includes('256K') || 
+                          ctxLen.includes('1.0M') || 
+                          ctxLen.includes('1M');
         if (!is32KPlus) return false;
       } else if (selectedContextLength === '8K+') {
-        const is8KPlus = m.contextLength.includes('8.0K') || 
-                         m.contextLength.includes('8K') || 
-                         m.contextLength.includes('32K') || 
-                         m.contextLength.includes('128K') || 
-                         m.contextLength.includes('200K') || 
-                         m.contextLength.includes('256K') || 
-                         m.contextLength.includes('1.0M') || 
-                         m.contextLength.includes('1M');
+        const is8KPlus = ctxLen.includes('8.0K') || 
+                         ctxLen.includes('8K') || 
+                         ctxLen.includes('32K') || 
+                         ctxLen.includes('128K') || 
+                         ctxLen.includes('200K') || 
+                         ctxLen.includes('256K') || 
+                         ctxLen.includes('1.0M') || 
+                         ctxLen.includes('1M');
         if (!is8KPlus) return false;
       }
     }
@@ -139,12 +153,12 @@ export const ModelSquare: React.FC = () => {
     return true;
   });
 
-  // 各分类统计数量
-  const textCount = models.filter(m => m.typeTag === '文本').length;
-  const imageCount = models.filter(m => m.typeTag === '图像').length;
-  const videoCount = models.filter(m => m.typeTag === '视频').length;
-  const audioCount = models.filter(m => m.typeTag === '音频').length;
-  const vectorCount = models.filter(m => m.typeTag === 'Embedding' || m.typeTag === '向量').length;
+  // 各分类统计数量（基于已上架模型）
+  const textCount = publicModels.filter(m => m.typeTag === '文本').length;
+  const imageCount = publicModels.filter(m => m.typeTag === '图像').length;
+  const videoCount = publicModels.filter(m => m.typeTag === '视频').length;
+  const audioCount = publicModels.filter(m => m.typeTag === '音频').length;
+  const vectorCount = publicModels.filter(m => m.typeTag === 'Embedding' || m.typeTag === '向量').length;
 
   // 如果选中了具体模型，渲染二级详情页面
   if (activeDetailModel) {
@@ -199,8 +213,8 @@ export const ModelSquare: React.FC = () => {
             {['all', '文本', '图像', '音频', '视频', '向量'].map(mod => {
               const isActive = selectedInputModality === mod;
               const count = mod === 'all' 
-                ? models.length 
-                : models.filter(m => (m.inputModalities && m.inputModalities.includes(mod)) || m.typeTag === mod || (mod === '向量' && m.typeTag === 'Embedding')).length;
+                ? publicModels.length 
+                : publicModels.filter(m => (m.inputModalities && m.inputModalities.includes(mod)) || m.typeTag === mod || (mod === '向量' && m.typeTag === 'Embedding')).length;
 
               return (
                 <button

@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useApp } from '../../context/AppContext';
 import { MainTabType, AppNotification } from '../../types';
 import {
@@ -57,6 +57,8 @@ export const Header: React.FC = () => {
   const [popupNotifications, setPopupNotifications] = useState<AppNotification[]>([]);
   const [userMenuOpen, setUserMenuOpen] = useState(false);
   const [theme, setTheme] = useState<AppTheme>(() => getCurrentTheme());
+  const notifContainerRef = useRef<HTMLDivElement>(null);
+  const userMenuContainerRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     setTheme(getCurrentTheme());
@@ -64,6 +66,37 @@ export const Header: React.FC = () => {
       setTheme(nextTheme);
     });
   }, []);
+
+  // Outside click & ESC close for dropdowns + Cmd/Ctrl+K global search shortcut
+  useEffect(() => {
+    const handleClickOutside = (e: MouseEvent) => {
+      const target = e.target as Node;
+      if (notifOpen && notifContainerRef.current && !notifContainerRef.current.contains(target)) {
+        setNotifOpen(false);
+      }
+      if (userMenuOpen && userMenuContainerRef.current && !userMenuContainerRef.current.contains(target)) {
+        setUserMenuOpen(false);
+      }
+    };
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setNotifOpen(false);
+        setUserMenuOpen(false);
+      }
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setNotifOpen(false);
+        setUserMenuOpen(false);
+        setSearchOpen(true);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    window.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+      window.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [notifOpen, userMenuOpen, setSearchOpen]);
 
   const handleToggleTheme = () => {
     const nextTheme = toggleTheme();
@@ -75,6 +108,7 @@ export const Header: React.FC = () => {
   };
 
   const handleToggleNotif = () => {
+    setUserMenuOpen(false);
     if (!notifOpen) {
       // 获取最多3条最新未读通知（按时间倒序）
       const unreads = notifications.filter(n => !n.read).slice(0, 3);
@@ -87,6 +121,11 @@ export const Header: React.FC = () => {
       }
     }
     setNotifOpen(prev => !prev);
+  };
+
+  const handleToggleUserMenu = () => {
+    setNotifOpen(false);
+    setUserMenuOpen(prev => !prev);
   };
 
   const navItems: { id: MainTabType; label: string; icon: React.ReactNode }[] = [
@@ -180,7 +219,7 @@ export const Header: React.FC = () => {
                ======================================================== */
             <>
               {/* Notifications Dropdown (Bell Icon) */}
-              <div className="relative">
+              <div className="relative" ref={notifContainerRef}>
                 <button
                   onClick={handleToggleNotif}
                   className="relative p-2 rounded-xl bg-slate-100/90 hover:bg-slate-200/80 border border-slate-200 text-slate-600 hover:text-slate-900 transition cursor-pointer"
@@ -273,9 +312,9 @@ export const Header: React.FC = () => {
               </button>
 
               {/* User Profile Dropdown (正常头像与用户名栏) */}
-              <div className="relative">
+              <div className="relative" ref={userMenuContainerRef}>
                 <button
-                  onClick={() => setUserMenuOpen(!userMenuOpen)}
+                  onClick={handleToggleUserMenu}
                   className="flex items-center gap-2.5 p-1 pr-2.5 rounded-xl bg-slate-100/90 hover:bg-slate-200/80 border border-slate-200 text-slate-800 transition cursor-pointer"
                 >
                   <img

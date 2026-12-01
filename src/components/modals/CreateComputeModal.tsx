@@ -26,6 +26,7 @@ export const CreateComputeModal: React.FC = () => {
     setCreateComputePreset,
     launchGpuInstance,
     computeImages,
+    myCustomImages,
     user,
     openRechargeModal,
     showToast 
@@ -60,12 +61,28 @@ export const CreateComputeModal: React.FC = () => {
   // Image Category Tab: '官方镜像' | '我的镜像' | '热门镜像'
   const [imageCategory, setImageCategory] = useState<'官方镜像' | '我的镜像' | '热门镜像'>('官方镜像');
 
-  // 动态联动：仅展示状态为“已启用”或“上架”的镜像 (使用 useMemo 保持引用稳定，防止每次 Render 重设 state)
+  // 动态联动：按「官方镜像 / 我的镜像 / 热门镜像」真实切换镜像列表
   const availableImages = useMemo(() => {
-    return (computeImages || []).filter(
+    const enabledOfficial = (computeImages || []).filter(
       img => img.status === '已启用' || img.status === '上架'
     );
-  }, [computeImages]);
+    if (imageCategory === '我的镜像') {
+      return (myCustomImages || [])
+        .filter(img => img.status === 'ready' || img.status === 'available')
+        .map(img => ({
+          id: img.id,
+          name: img.name,
+          size: img.size || '20.0 GB',
+          refCount: img.refCount ?? 1,
+          category: '自定义镜像',
+          description: img.description || `基于 ${img.baseImage || 'PyTorch'} 构建的个人自定义镜像`
+        }));
+    }
+    if (imageCategory === '热门镜像') {
+      return [...enabledOfficial].sort((a, b) => (b.refCount ?? 0) - (a.refCount ?? 0));
+    }
+    return enabledOfficial;
+  }, [computeImages, myCustomImages, imageCategory]);
 
   // Selected Image ID
   const [selectedImageId, setSelectedImageId] = useState<string>('img_pytorch_222');
@@ -90,10 +107,11 @@ export const CreateComputeModal: React.FC = () => {
   // GPU count selected (e.g. 1 x RTX PRO 6000)
   const [gpuCount, setGpuCount] = useState<number>(allowedCounts[0] || 1);
 
-  // 仅在 Modal 打开或更换预设规格时重置计费方式与选卡，避免因为重渲染导致 billingType 被重置为 hourly
+  // 仅在 Modal 打开或更换预设规格时重置计费方式、默认镜像与选卡
   useEffect(() => {
     if (createComputeModalOpen) {
       setBillingType('hourly');
+      setImageCategory('官方镜像');
       if (createComputePreset?.card) {
         const counts = createComputePreset.card.allowedGpuCounts;
         if (counts && counts.length > 0) {
@@ -102,8 +120,24 @@ export const CreateComputeModal: React.FC = () => {
           setGpuCount(1);
         }
       }
+      if (createComputePreset?.imageName) {
+        const enabledOfficial = (computeImages || []).filter(
+          img => img.status === '已启用' || img.status === '上架'
+        );
+        const keyword = createComputePreset.imageName.toLowerCase();
+        const matched = enabledOfficial.find(
+          img =>
+            img.name.toLowerCase().includes(keyword) ||
+            keyword.includes(img.name.toLowerCase()) ||
+            (keyword.includes('comfyui') && img.name.toLowerCase().includes('comfyui')) ||
+            (keyword.includes('pytorch') && img.name.toLowerCase().includes('pytorch'))
+        );
+        if (matched) {
+          setSelectedImageId(matched.id);
+        }
+      }
     }
-  }, [createComputeModalOpen, createComputePreset]);
+  }, [createComputeModalOpen, createComputePreset, computeImages]);
 
   useEffect(() => {
     if (availableImages.length > 0 && (!selectedImageId || !availableImages.some(img => img.id === selectedImageId))) {
@@ -202,18 +236,20 @@ export const CreateComputeModal: React.FC = () => {
     }
 
     launchGpuInstance(
-      'Notebook开发',
+      createComputePreset?.scene || 'Notebook开发',
       currentCard.gpuModel,
-      selectedImageObj.name,
+      selectedImageObj?.name || createComputePreset?.imageName || 'PyTorch 2.2.2 - CUDA 12.1',
       {
         name: `${currentCard.title.toLowerCase()}-inst`,
-        instanceType: 'container',
+        instanceType: createComputePreset?.mode || 'container',
         gpuCount,
         vram: `${scaledVram} (${baseVramNum}GB × ${gpuCount}卡)`,
         cpu: `${scaledCpu} (${baseCpuNum}核 × ${gpuCount}卡)`,
         ram: `${scaledRam} (${baseRamNum}GB × ${gpuCount}卡)`,
+        disk: scaledDisk,
         billingType: mappedBilling,
         hourlyCost: Number(scaledHourly),
+        autoReturnOnExpiry,
         systemDisk: '50GB NVMe',
         dataDisk: scaledDisk
       }
@@ -247,7 +283,7 @@ export const CreateComputeModal: React.FC = () => {
                     <h2 className="text-2xl font-black tracking-tight flex items-center gap-2">
                       <span>{gpuCount > 1 ? `${gpuCount} × ` : ''}{currentCard.title}</span>
                       <span className="text-xs bg-amber-500/30 text-amber-100 px-2.5 py-0.5 rounded-full border border-amber-400/40 font-bold">
-                        {currentCard.maxGpuCount ?? currentCard.availableCards} 卡可用
+                        {currentCard.availableCards ?? currentCard.maxGpuCount ?? 4} 卡可用
                       </span>
                       {gpuCount > 1 && (
                         <span className="text-xs bg-emerald-500/30 text-emerald-100 px-2.5 py-0.5 rounded-full border border-emerald-400/40 font-bold">

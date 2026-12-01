@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { ComputeOrderItem } from '../../../../types';
+import { useApp } from '../../../../context/AppContext';
 import {
   X,
   Receipt,
@@ -43,6 +44,7 @@ export const OrderDetailDrawer: React.FC<OrderDetailDrawerProps> = ({
   onReleaseOrder,
   onRetryOrder
 }) => {
+  const { showToast } = useApp();
   const [activeTab, setActiveTab] = useState<'info' | 'billing' | 'changes' | 'timeline' | 'refund'>('info');
 
   if (!order) return null;
@@ -265,7 +267,7 @@ export const OrderDetailDrawer: React.FC<OrderDetailDrawerProps> = ({
                   共计 <span className="text-slate-200 font-bold">{order.billingLogs?.length || 0}</span> 笔实时扣费流水与变动记录
                 </div>
                 <button
-                  onClick={() => alert('已导出当前订单扣费对账单 CSV 文件')}
+                  onClick={() => showToast('已导出当前订单扣费对账单 CSV 文件')}
                   className="flex items-center gap-1.5 px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 rounded-lg text-xs transition-colors"
                 >
                   <Download className="w-3.5 h-3.5" />

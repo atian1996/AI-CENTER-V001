@@ -47,7 +47,8 @@ import {
   ArrowUp,
   Trash2,
   AlertCircle,
-  RotateCcw
+  RotateCcw,
+  Lock
 } from 'lucide-react';
 import { validateTextOnlyComment } from '../../utils/commentValidator';
 import { mockUserPostsExtended } from '../../data/mockWorkspaceCommunity';
@@ -125,6 +126,14 @@ export const CommunityView: React.FC = () => {
   const { 
     posts, 
     createPost, 
+    likePost,
+    collectedPostIds,
+    toggleCollectPost,
+    communityComments,
+    addCommunityComment,
+    addCommunityReply,
+    deleteCommunityComment,
+    requestConfirm,
     user, 
     showToast, 
     communityBoards, 
@@ -157,11 +166,7 @@ export const CommunityView: React.FC = () => {
   const [activeFilter, setActiveFilter] = useState<'recommend' | 'latest'>('recommend');
   const [searchQuery, setSearchQuery] = useState('');
   
-  // Local interaction states
-  const [collectedPosts, setCollectedPosts] = useState<Record<string, boolean>>({});
-  const [postLikesMap, setPostLikesMap] = useState<Record<string, { count: number; isLiked: boolean }>>({});
-  
-  // Comments and Replies Map keyed by postId
+  // Legacy local replies/likes supplement keyed by postId (global comments take precedence)
   const [commentsMap, setCommentsMap] = useState<Record<string, LocalComment[]>>({});
   const [mainCommentInput, setMainCommentInput] = useState('');
   // 评论回复目标：一级评论ID、被回复人姓名、可选的具体回复ID
@@ -269,13 +274,39 @@ export const CommunityView: React.FC = () => {
     }
   }, [communityBoards, enabledBoards, newPostBoard]);
 
-  // Helper to get initial or stored comments for a post
+  // Helper to get initial or stored comments for a post, merged with global AppContext communityComments
   const getPostComments = (postId: string): LocalComment[] => {
-    if (commentsMap[postId]) {
-      return commentsMap[postId];
-    }
-
     const now = Date.now();
+    const globalForPost: LocalComment[] = communityComments
+      .filter(c => c.postId === postId && c.status !== '已屏蔽')
+      .map((c, idx) => ({
+        id: c.id,
+        author: c.author,
+        avatar: c.authorAvatar || user.avatar,
+        authorTag: c.authorTag || '社区成员',
+        content: c.content,
+        time: c.time,
+        timestamp: now - idx * 1000,
+        likesCount: c.likesCount || 0,
+        isLiked: false,
+        replies: (c.replies || []).map((r, rIdx) => ({
+          id: r.id,
+          author: r.author,
+          avatar: r.authorAvatar || user.avatar,
+          authorTag: r.authorTag || '社区成员',
+          content: r.content,
+          time: r.time,
+          timestamp: now - (idx * 1000) + (rIdx + 1) * 100,
+          replyToUser: r.replyToUser,
+          likesCount: r.likesCount || 0,
+          isLiked: false
+        }))
+      }));
+
+    if (commentsMap[postId]) {
+      const globalIds = new Set(globalForPost.map(g => g.id));
+      return [...globalForPost, ...commentsMap[postId].filter(c => !globalIds.has(c.id))];
+    }
 
     // 默认提供丰富且真实的多级评论数据：
     // - 一级评论包含 26 条（首屏展示前20条，可点击“加载更多评论”加载下一页）
@@ -587,7 +618,8 @@ export const CommunityView: React.FC = () => {
       })
     ];
 
-    return baseComments;
+    const globalIds = new Set(globalForPost.map(g => g.id));
+    return [...globalForPost, ...baseComments.filter(c => !globalIds.has(c.id))];
   };
 
   // Filter & Search Logic
@@ -600,8 +632,8 @@ export const CommunityView: React.FC = () => {
     );
     list = list.filter(p => !disabledBoardNames.has(p.board));
 
-    // 2. 仅展示已审核通过或发布的帖子
-    list = list.filter(p => !p.status || p.status === '已通过' || p.status === '已发布');
+    // 2. 展示已审核通过、已发布或已锁定的帖子（锁定帖可见但禁止评论）
+    list = list.filter(p => !p.status || p.status === '已通过' || p.status === '已发布' || p.status === '已锁定');
 
     // 3. Filter by board
     if (activeBoard !== 'all') {
@@ -619,19 +651,11 @@ export const CommunityView: React.FC = () => {
       );
     }
 
-    // 5. 排序规则：
-    // - 后台帖子的置顶效果在前台可见，最新置顶的靠前 (pinnedAt 倒序)
-    // - 加精只是加个“精华”标签，不影响帖子排序
-    // - 推荐帖子按照公式实时计算：帖子得分 = 加权互动分 ÷ (发帖小时数 + 2) ^ 1.5
-    //   加权互动分 = 评论数×5 + 收藏数×4 + 点赞数×2 + 查看数×0.2
-    //   发帖小时数 = 当前时间 - 发帖时间（小时），向下取整，最小为0
-    // - 最新帖子按发帖时间倒序
+    // 5. 排序规则：实时基于全局 posts 的点赞/收藏/评论计数计算
     return sortCommunityPosts(list, activeFilter, {
-      likesMap: postLikesMap,
-      bookmarksMap: collectedPosts,
       commentsMap: commentsMap
     });
-  }, [posts, activeBoard, searchQuery, activeFilter, communityBoards, postLikesMap, collectedPosts, commentsMap]);
+  }, [posts, activeBoard, searchQuery, activeFilter, communityBoards, commentsMap]);
 
   // Selected post object for detail view
   const currentPost = useMemo(() => {
@@ -680,36 +704,23 @@ export const CommunityView: React.FC = () => {
     }
   };
 
-  // Toggle Bookmark
+  // Toggle Bookmark (全局同步至个人工作台与帖子收藏数)
   const toggleBookmark = (id: string, e?: React.MouseEvent) => {
     if (e) e.stopPropagation();
-    setCollectedPosts(prev => {
-      const nextState = !prev[id];
-      showToast(nextState ? '已成功收藏该条动态' : '已取消收藏');
-      return { ...prev, [id]: nextState };
-    });
+    toggleCollectPost(id);
   };
 
-  // Toggle Like for Post
+  // Toggle Like for Post (全局同步至 AppContext posts)
   const handleLikePost = (postId: string, e?: React.MouseEvent) => {
     if (e) e.stopPropagation();
-    setPostLikesMap(prev => {
-      const current = prev[postId] || { 
-        count: posts.find(p => p.id === postId)?.likesCount || 0, 
-        isLiked: posts.find(p => p.id === postId)?.isLiked || false 
-      };
-      const nextLiked = !current.isLiked;
-      const nextCount = nextLiked ? current.count + 1 : Math.max(0, current.count - 1);
-      showToast(nextLiked ? '点赞成功！' : '已取消点赞');
-      return { ...prev, [postId]: { count: nextCount, isLiked: nextLiked } };
-    });
+    const target = posts.find(p => p.id === postId);
+    const nextLiked = !target?.isLiked;
+    likePost(postId);
+    showToast(nextLiked ? '点赞成功！' : '已取消点赞');
   };
 
   // Get current post likes info
   const getPostLikes = (post: FeedPost) => {
-    if (postLikesMap[post.id]) {
-      return postLikesMap[post.id];
-    }
     return { count: post.likesCount, isLiked: !!post.isLiked };
   };
 
@@ -1064,8 +1075,14 @@ export const CommunityView: React.FC = () => {
     return () => observer.disconnect();
   }, [viewMode, selectedPostId, visibleTopCommentsCount]);
 
-  // Add Top Level Comment (严格纯文字规范：仅限文字，禁止表情和图片)
+  // Add Top Level Comment (严格纯文字规范：仅限文字，禁止表情和图片；同步全局评论池)
   const handleAddMainComment = (postId: string, customContent?: string) => {
+    const targetPost = posts.find(p => p.id === postId);
+    if (targetPost?.status === '已锁定') {
+      showToast('该帖子已被管理员锁定，禁止发表新评论');
+      return;
+    }
+
     const textToSubmit = (customContent !== undefined ? customContent : mainCommentInput).trim();
     
     // 纯文字规则校验（禁止包含表情符号）
@@ -1082,30 +1099,30 @@ export const CommunityView: React.FC = () => {
       return;
     }
 
-    const newComment: LocalComment = {
-      id: `c_${Date.now()}`,
-      author: user.name || '我的账号',
-      avatar: user.avatar,
-      authorTag: user.identityTag || '社区成员',
-      content: textToSubmit,
-      time: '刚刚',
-      timestamp: Date.now(),
-      likesCount: 0,
-      isLiked: false,
-      replies: []
-    };
-
-    setCommentsMap(prev => {
-      const existing = prev[postId] || getPostComments(postId);
-      return {
-        ...prev,
-        [postId]: [newComment, ...existing]
+    const ok = addCommunityComment(postId, textToSubmit);
+    if (!ok) {
+      // Fallback for mockUserPostsExtended not in posts
+      const newComment: LocalComment = {
+        id: `c_${Date.now()}`,
+        author: user.name || '我的账号',
+        avatar: user.avatar,
+        authorTag: user.identityTag || '社区成员',
+        content: textToSubmit,
+        time: '刚刚',
+        timestamp: Date.now(),
+        likesCount: 0,
+        isLiked: false,
+        replies: []
       };
-    });
+      setCommentsMap(prev => {
+        const existing = prev[postId] || getPostComments(postId);
+        return { ...prev, [postId]: [newComment, ...existing] };
+      });
+      showToast('评论发表成功！已展示在评论区最上方');
+    }
 
     setMainCommentInput('');
     setIsFullInputModalOpen(false);
-    showToast('评论发表成功！已展示在评论区最上方');
 
     // 发送后评论出现在一级评论列表顶部，平滑滚回原位置
     if (commentsSectionRef.current) {
@@ -1114,8 +1131,13 @@ export const CommunityView: React.FC = () => {
   };
 
   // Add Reply to a Comment (严格纯文字规范：仅限文字，禁止表情)
-  // 整个评论区只分两级，评论的回复和评论的回复的回复都按回复时间在二级区域往后排，含敏感词自动审核
   const handleAddReply = (postId: string, commentId: string, targetAuthor: string) => {
+    const targetPost = posts.find(p => p.id === postId);
+    if (targetPost?.status === '已锁定') {
+      showToast('该帖子已被管理员锁定，禁止发表新回复');
+      return;
+    }
+
     const replyText = replyInput.trim();
     
     // 纯文字规则校验（禁止包含表情符号）
@@ -1129,6 +1151,20 @@ export const CommunityView: React.FC = () => {
     const sensitiveWord = checkSensitiveContent(replyText);
     if (sensitiveWord) {
       showToast(`回复未通过自动安全审核：包含敏感词【${sensitiveWord}】，请修改后重新提交`);
+      return;
+    }
+
+    const isGlobalComment = communityComments.some(c => c.id === commentId);
+    if (isGlobalComment) {
+      const ok = addCommunityReply(commentId, replyText, targetAuthor);
+      if (ok) {
+        const existingGlobal = communityComments.find(c => c.id === commentId);
+        const nextCount = (existingGlobal?.replies?.length || 0) + 1;
+        setExpandedRepliesMap(prev => ({ ...prev, [commentId]: true }));
+        setRepliesPageMap(prev => ({ ...prev, [commentId]: Math.ceil(nextCount / 10) }));
+        setReplyInput('');
+        setReplyTarget(null);
+      }
       return;
     }
 
@@ -1162,10 +1198,8 @@ export const CommunityView: React.FC = () => {
       return { ...prev, [postId]: updatedList };
     });
 
-    // 自动展开该评论的二级回复并跳转到包含新回复的最后一页（每页10条分页展示）
     setExpandedRepliesMap(prev => ({ ...prev, [commentId]: true }));
     setRepliesPageMap(prev => ({ ...prev, [commentId]: targetPage }));
-
     setReplyInput('');
     setReplyTarget(null);
     showToast('回复发表成功！');
@@ -1173,36 +1207,52 @@ export const CommunityView: React.FC = () => {
 
   // 删除一级评论：连带名下所有二级回复一并移除并自动刷新列表
   const handleDeleteComment = (postId: string, commentId: string) => {
-    if (window.confirm('确定要删除该评论吗？其名下的所有二级回复也将一并移除。')) {
-      setCommentsMap(prev => {
-        const existing = prev[postId] || getPostComments(postId);
-        return {
-          ...prev,
-          [postId]: existing.filter(c => c.id !== commentId)
-        };
-      });
-      showToast('评论及所有二级回复已成功删除');
-    }
+    requestConfirm({
+      title: '删除评论确认',
+      message: '确定要删除该评论吗？其名下的所有二级回复也将一并移除。',
+      variant: 'danger',
+      confirmText: '确认删除',
+      onConfirm: () => {
+        if (communityComments.some(c => c.id === commentId)) {
+          deleteCommunityComment(commentId);
+        } else {
+          setCommentsMap(prev => {
+            const existing = prev[postId] || getPostComments(postId);
+            return {
+              ...prev,
+              [postId]: existing.filter(c => c.id !== commentId)
+            };
+          });
+          showToast('评论及所有二级回复已成功删除');
+        }
+      }
+    });
   };
 
   // 删除二级回复
   const handleDeleteReply = (postId: string, commentId: string, replyId: string) => {
-    if (window.confirm('确定要删除该条二级回复吗？')) {
-      setCommentsMap(prev => {
-        const existing = prev[postId] || getPostComments(postId);
-        const updated = existing.map(c => {
-          if (c.id === commentId) {
-            return {
-              ...c,
-              replies: c.replies.filter(r => r.id !== replyId)
-            };
-          }
-          return c;
+    requestConfirm({
+      title: '删除回复确认',
+      message: '确定要删除该条二级回复吗？',
+      variant: 'danger',
+      confirmText: '确认删除',
+      onConfirm: () => {
+        setCommentsMap(prev => {
+          const existing = prev[postId] || getPostComments(postId);
+          const updated = existing.map(c => {
+            if (c.id === commentId) {
+              return {
+                ...c,
+                replies: c.replies.filter(r => r.id !== replyId)
+              };
+            }
+            return c;
+          });
+          return { ...prev, [postId]: updated };
         });
-        return { ...prev, [postId]: updated };
-      });
-      showToast('二级回复已删除');
-    }
+        showToast('二级回复已删除');
+      }
+    });
   };
 
   // Toggle Like on Comment
@@ -1289,14 +1339,14 @@ export const CommunityView: React.FC = () => {
     setNewPostContent('');
     setNewPostTags(['DeepSeek', 'Agent']);
     setViewMode('feed');
-    showToast('动态发布成功，已被收录进社区广场！');
   };
 
   const quickTags = ['DeepSeek', 'Agent', 'RAG', 'Prompt', '大模型微调', 'SaaS变现', '黑客松', 'ComfyUI', 'Python'];
 
   // ================= 渲染：详情页 View Mode === 'detail' =================
   if (viewMode === 'detail' && currentPost) {
-    const isCollected = !!collectedPosts[currentPost.id];
+    const isCollected = collectedPostIds.includes(currentPost.id);
+    const isLocked = currentPost.status === '已锁定';
     const likesInfo = getPostLikes(currentPost);
     const postComments = getPostComments(currentPost.id);
     const totalCommentsCount = postComments.reduce((acc, c) => acc + 1 + (c.replies ? c.replies.length : 0), 0);
@@ -1331,6 +1381,12 @@ export const CommunityView: React.FC = () => {
               <span className="px-2.5 py-0.5 rounded-lg text-xs font-black bg-amber-50 text-amber-700 border border-amber-200/90 flex items-center gap-1 shadow-2xs">
                 <Sparkles className="w-3.5 h-3.5 text-amber-600 fill-amber-100" />
                 精华
+              </span>
+            )}
+            {isLocked && (
+              <span className="px-2.5 py-0.5 rounded-lg text-xs font-black bg-slate-100 text-slate-600 border border-slate-300 flex items-center gap-1">
+                <Lock className="w-3 h-3" />
+                已锁定
               </span>
             )}
             <span className={`px-2.5 py-0.5 rounded-lg text-xs font-bold border ${getBoardStyle(currentPost.board)}`}>
@@ -1437,7 +1493,10 @@ export const CommunityView: React.FC = () => {
 
               {/* Share Button */}
               <button
-                onClick={() => showToast('文章链接已复制到剪贴板！')}
+                onClick={() => {
+                  try { navigator.clipboard?.writeText(window.location.href); } catch {}
+                  showToast('文章链接已复制到剪贴板！');
+                }}
                 className="px-5 py-2.5 rounded-xl bg-slate-50 hover:bg-slate-100 border border-slate-200 text-slate-700 font-bold text-xs flex items-center gap-2 transition cursor-pointer active:scale-95"
               >
                 <Share2 className="w-4 h-4 text-slate-500" />
@@ -1467,38 +1526,45 @@ export const CommunityView: React.FC = () => {
           </div>
 
           {/* Top Level Comment Input Box */}
-          <div ref={inlineInputRef} className="flex items-start gap-3 bg-slate-50 p-4 rounded-2xl border border-slate-200/80 transition-all">
-            <img 
-              src={user.avatar} 
-              alt={user.name} 
-              className="w-9 h-9 rounded-full object-cover shrink-0 ring-2 ring-indigo-100" 
-            />
-            <div className="flex-1 space-y-3">
-              <textarea
-                rows={3}
-                value={mainCommentInput}
-                onChange={(e) => setMainCommentInput(e.target.value)}
-                placeholder="发表你的见解，与全站开发者探讨交流（仅限纯文字，不可发表情与图片）..."
-                className="w-full p-3 bg-white border border-slate-200 rounded-xl text-xs text-slate-900 placeholder-slate-400 outline-none focus:border-indigo-500 transition leading-relaxed resize-none"
+          {isLocked ? (
+            <div ref={inlineInputRef} className="flex items-center gap-3 bg-slate-100/90 px-4 py-3.5 rounded-2xl border border-slate-200 text-xs text-slate-600">
+              <Lock className="w-4 h-4 text-slate-500 shrink-0" />
+              <span className="font-medium">该帖子已被管理员锁定，当前仅支持浏览，禁止发表新评论或回复。</span>
+            </div>
+          ) : (
+            <div ref={inlineInputRef} className="flex items-start gap-3 bg-slate-50 p-4 rounded-2xl border border-slate-200/80 transition-all">
+              <img 
+                src={user.avatar} 
+                alt={user.name} 
+                className="w-9 h-9 rounded-full object-cover shrink-0 ring-2 ring-indigo-100" 
               />
+              <div className="flex-1 space-y-3">
+                <textarea
+                  rows={3}
+                  value={mainCommentInput}
+                  onChange={(e) => setMainCommentInput(e.target.value)}
+                  placeholder="发表你的见解，与全站开发者探讨交流（仅限纯文字，不可发表情与图片）..."
+                  className="w-full p-3 bg-white border border-slate-200 rounded-xl text-xs text-slate-900 placeholder-slate-400 outline-none focus:border-indigo-500 transition leading-relaxed resize-none"
+                />
 
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-1.5 text-[11px] text-slate-400 font-medium">
-                  <AlertCircle className="w-3.5 h-3.5 text-indigo-500 shrink-0" />
-                  <span>遵循社区公约 · 仅限纯文字评论 · 自动安全审核</span>
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-1.5 text-[11px] text-slate-400 font-medium">
+                    <AlertCircle className="w-3.5 h-3.5 text-indigo-500 shrink-0" />
+                    <span>遵循社区公约 · 仅限纯文字评论 · 自动安全审核</span>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => handleAddMainComment(currentPost.id)}
+                    className="px-5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs shadow-xs flex items-center gap-1.5 transition cursor-pointer active:scale-95"
+                  >
+                    <Send className="w-3.5 h-3.5" />
+                    <span>发表评论</span>
+                  </button>
                 </div>
-
-                <button
-                  type="button"
-                  onClick={() => handleAddMainComment(currentPost.id)}
-                  className="px-5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs shadow-xs flex items-center gap-1.5 transition cursor-pointer active:scale-95"
-                >
-                  <Send className="w-3.5 h-3.5" />
-                  <span>发表评论</span>
-                </button>
               </div>
             </div>
-          </div>
+          )}
 
           {/* Comments List */}
           {sortedTopComments.length === 0 ? (
@@ -1585,27 +1651,29 @@ export const CommunityView: React.FC = () => {
                         </button>
 
                         {/* 一级评论回复按钮 */}
-                        <button
-                          type="button"
-                          onClick={() => {
-                            if (replyTarget?.commentId === comment.id && !replyTarget?.replyId) {
-                              setReplyTarget(null);
-                            } else {
-                              setReplyTarget({
-                                commentId: comment.id,
-                                targetAuthor: comment.author
-                              });
-                              setReplyInput('');
-                            }
-                          }}
-                          className="flex items-center gap-1 text-xs text-indigo-600 font-bold hover:text-indigo-700 cursor-pointer px-2 py-1 rounded-lg hover:bg-indigo-50 transition"
-                        >
-                          <CornerDownRight className="w-3.5 h-3.5" />
-                          <span>回复</span>
-                          {comment.replies && comment.replies.length > 0 && (
-                            <span className="text-[10px] text-slate-400 font-normal">({comment.replies.length})</span>
-                          )}
-                        </button>
+                        {!isLocked && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              if (replyTarget?.commentId === comment.id && !replyTarget?.replyId) {
+                                setReplyTarget(null);
+                              } else {
+                                setReplyTarget({
+                                  commentId: comment.id,
+                                  targetAuthor: comment.author
+                                });
+                                setReplyInput('');
+                              }
+                            }}
+                            className="flex items-center gap-1 text-xs text-indigo-600 font-bold hover:text-indigo-700 cursor-pointer px-2 py-1 rounded-lg hover:bg-indigo-50 transition"
+                          >
+                            <CornerDownRight className="w-3.5 h-3.5" />
+                            <span>回复</span>
+                            {comment.replies && comment.replies.length > 0 && (
+                              <span className="text-[10px] text-slate-400 font-normal">({comment.replies.length})</span>
+                            )}
+                          </button>
+                        )}
 
                         {/* 一级评论删除按钮 */}
                         <button
@@ -1716,26 +1784,28 @@ export const CommunityView: React.FC = () => {
                                 </button>
 
                                 {/* 二级回复回复按钮 */}
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    if (replyTarget?.commentId === comment.id && replyTarget?.replyId === rep.id) {
-                                      setReplyTarget(null);
-                                    } else {
-                                      setReplyTarget({
-                                        commentId: comment.id,
-                                        targetAuthor: rep.author,
-                                        replyId: rep.id
-                                      });
-                                      setReplyInput('');
-                                    }
-                                  }}
-                                  className="flex items-center gap-1 text-[11px] text-indigo-600 font-bold hover:text-indigo-700 cursor-pointer"
-                                  title="回复该回复"
-                                >
-                                  <CornerDownRight className="w-3 h-3" />
-                                  <span>回复</span>
-                                </button>
+                                {!isLocked && (
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      if (replyTarget?.commentId === comment.id && replyTarget?.replyId === rep.id) {
+                                        setReplyTarget(null);
+                                      } else {
+                                        setReplyTarget({
+                                          commentId: comment.id,
+                                          targetAuthor: rep.author,
+                                          replyId: rep.id
+                                        });
+                                        setReplyInput('');
+                                      }
+                                    }}
+                                    className="flex items-center gap-1 text-[11px] text-indigo-600 font-bold hover:text-indigo-700 cursor-pointer"
+                                    title="回复该回复"
+                                  >
+                                    <CornerDownRight className="w-3 h-3" />
+                                    <span>回复</span>
+                                  </button>
+                                )}
 
                                 {/* 二级回复删除按钮 */}
                                 <button
@@ -1933,8 +2003,8 @@ export const CommunityView: React.FC = () => {
 
         </div>
 
-        {/* 悬浮输入框（当页面向下滚动导致原输入框超出屏幕可见区域时固定展示在屏幕底部） */}
-        {isFloatingInput && (
+        {/* 悬浮输入框（当页面向下滚动导致原输入框超出屏幕可见区域时固定展示在屏幕底部，锁定帖不展示） */}
+        {isFloatingInput && !isLocked && (
           <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-40 w-[92%] max-w-xl px-2 animate-fade-in-up">
             <div 
               onClick={() => setIsFullInputModalOpen(true)}
@@ -2530,6 +2600,12 @@ export const CommunityView: React.FC = () => {
                               精华
                             </span>
                           )}
+                          {post.status === '已锁定' && (
+                            <span className="px-1.5 py-0.5 rounded-[4px] border border-[var(--border-light)] bg-[#F5F5F5] text-[var(--text-muted)] text-[11px] leading-none inline-flex items-center gap-0.5">
+                              <Lock className="w-2.5 h-2.5" />
+                              已锁定
+                            </span>
+                          )}
                           <span className="text-[12px] text-[var(--text-muted)] tabular-nums">
                             {post.time}
                           </span>
@@ -2606,6 +2682,7 @@ export const CommunityView: React.FC = () => {
                             type="button"
                             onClick={(e) => {
                               e.stopPropagation();
+                              try { navigator.clipboard?.writeText(window.location.href); } catch {}
                               showToast('动态链接已复制到剪贴板');
                             }}
                             aria-label="分享"

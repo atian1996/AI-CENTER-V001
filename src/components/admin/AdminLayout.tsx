@@ -21,8 +21,12 @@ import {
   ModelStatsAdminView
 } from './model/ModelAdminViews';
 import { TrainingAdminView } from './training/TrainingAdminView';
+import { TrainingClassAdminView } from './training/TrainingClassAdminView';
 import { HomeConfigAdminView } from './home/HomeConfigAdminView';
 import { OpcCommunityAdminView } from './opc/OpcCommunityAdminView';
+import { CompetitionAdminView } from './competition/CompetitionAdminView';
+import { SystemAdminView } from './system/SystemAdminView';
+import { formatTodayDate } from '../../utils/syncedStorage';
 import {
   Home,
   Building2,
@@ -99,6 +103,10 @@ export const AdminLayout: React.FC = () => {
   const [modelMenuExpanded, setModelMenuExpanded] = useState<boolean>(true);
   // Skill sub-menu collapse state
   const [skillMenuExpanded, setSkillMenuExpanded] = useState<boolean>(true);
+  // Community sub-menu collapse state (independent from Skill menu)
+  const [communityMenuExpanded, setCommunityMenuExpanded] = useState<boolean>(true);
+  // Training sub-menu collapse state (课程管理 / 班次管理)
+  const [trainingMenuExpanded, setTrainingMenuExpanded] = useState<boolean>(true);
 
   // Search keyword inside admin view
   const [adminSearch, setAdminSearch] = useState('');
@@ -114,6 +122,8 @@ export const AdminLayout: React.FC = () => {
   const isDatasetSubMenu = ['dataset_list', 'dataset_audit', 'dataset_stats'].includes(activeAdminMenu);
   const isModelSubMenu = ['model_list', 'model_calls', 'model_stats'].includes(activeAdminMenu);
   const isSkillSubMenu = ['skill_list', 'skill_audit'].includes(activeAdminMenu);
+  const isCommunitySubMenu = ['community_audit', 'community_post', 'community_comment', 'community_stats'].includes(activeAdminMenu);
+  const isTrainingSubMenu = ['training_admin', 'training_class_admin'].includes(activeAdminMenu);
 
   // Navigation Items
   const mainNav = [
@@ -309,9 +319,22 @@ export const AdminLayout: React.FC = () => {
       ]
     },
     {
-      id: 'training_admin' as AdminMenuKey,
+      id: 'training_admin_group',
       label: '课程培训',
-      icon: <GraduationCap className="w-4 h-4" />
+      icon: <GraduationCap className="w-4 h-4" />,
+      isGroup: true,
+      children: [
+        {
+          id: 'training_admin' as AdminMenuKey,
+          label: '课程管理',
+          icon: <FileText className="w-3.5 h-3.5" />
+        },
+        {
+          id: 'training_class_admin' as AdminMenuKey,
+          label: '班次管理',
+          icon: <Users className="w-3.5 h-3.5" />
+        }
+      ]
     },
     {
       id: 'opc_community_admin' as AdminMenuKey,
@@ -489,10 +512,17 @@ export const AdminLayout: React.FC = () => {
         };
       case 'training_admin':
         return {
-          title: '课程培训管理',
+          title: '课程管理',
           subtitle: '管理前台 AI 核心课程培训中心的课程体系、课程详情配置、上下架公开状态与章节大纲内容',
           category: '课程培训',
-          crumb: ['后台管理', '课程培训']
+          crumb: ['后台管理', '课程培训', '课程管理']
+        };
+      case 'training_class_admin':
+        return {
+          title: '班次管理',
+          subtitle: '管理培训班次的招生开班计划、费用名额限制、时间安排、关联课程以及学员报名名单',
+          category: '课程培训',
+          crumb: ['后台管理', '课程培训', '班次管理']
         };
       case 'opc_community_admin':
         return {
@@ -617,8 +647,38 @@ export const AdminLayout: React.FC = () => {
                   const isDataset = item.id === 'dataset_admin_group';
                   const isModel = item.id === 'model_admin_group';
                   const isSkill = item.id === 'skill_admin_group';
-                  const isGroupActive = isCompute ? isComputeSubMenu : isTask ? isTaskSubMenu : isAgent ? isAgentSubMenu : isDataset ? isDatasetSubMenu : isModel ? isModelSubMenu : isSkillSubMenu;
-                  const isExpanded = isCompute ? computeMenuExpanded : isTask ? taskMenuExpanded : isAgent ? agentMenuExpanded : isDataset ? datasetMenuExpanded : isModel ? modelMenuExpanded : skillMenuExpanded;
+                  const isCommunity = item.id === 'community_admin_group';
+                  const isTraining = item.id === 'training_admin_group';
+                  const isGroupActive = isCompute
+                    ? isComputeSubMenu
+                    : isTask
+                    ? isTaskSubMenu
+                    : isAgent
+                    ? isAgentSubMenu
+                    : isDataset
+                    ? isDatasetSubMenu
+                    : isModel
+                    ? isModelSubMenu
+                    : isCommunity
+                    ? isCommunitySubMenu
+                    : isTraining
+                    ? isTrainingSubMenu
+                    : isSkillSubMenu;
+                  const isExpanded = isCompute
+                    ? computeMenuExpanded
+                    : isTask
+                    ? taskMenuExpanded
+                    : isAgent
+                    ? agentMenuExpanded
+                    : isDataset
+                    ? datasetMenuExpanded
+                    : isModel
+                    ? modelMenuExpanded
+                    : isCommunity
+                    ? communityMenuExpanded
+                    : isTraining
+                    ? trainingMenuExpanded
+                    : skillMenuExpanded;
                   const toggleExpanded = () => {
                     if (isCompute) setComputeMenuExpanded(!computeMenuExpanded);
                     if (isTask) setTaskMenuExpanded(!taskMenuExpanded);
@@ -626,6 +686,8 @@ export const AdminLayout: React.FC = () => {
                     if (isDataset) setDatasetMenuExpanded(!datasetMenuExpanded);
                     if (isModel) setModelMenuExpanded(!modelMenuExpanded);
                     if (isSkill) setSkillMenuExpanded(!skillMenuExpanded);
+                    if (isCommunity) setCommunityMenuExpanded(!communityMenuExpanded);
+                    if (isTraining) setTrainingMenuExpanded(!trainingMenuExpanded);
                   };
 
                   return (
@@ -795,7 +857,7 @@ export const AdminLayout: React.FC = () => {
                   <div className="flex items-center gap-2">
                     <div className="px-3 py-1.5 rounded-xl bg-slate-800/80 border border-slate-700/80 text-xs font-mono text-slate-300 flex items-center gap-2">
                       <Clock className="w-3.5 h-3.5 text-indigo-400" />
-                      <span>系统时间：2026-08-17</span>
+                      <span>系统时间：{formatTodayDate()}</span>
                     </div>
                   </div>
                 </div>
@@ -845,6 +907,7 @@ export const AdminLayout: React.FC = () => {
 
             {activeAdminMenu === 'home_config_admin' && <HomeConfigAdminView />}
             {activeAdminMenu === 'training_admin' && <TrainingAdminView />}
+            {activeAdminMenu === 'training_class_admin' && <TrainingClassAdminView />}
             {activeAdminMenu === 'opc_community_admin' && <OpcCommunityAdminView />}
             {activeAdminMenu === 'competition_admin' && <CompetitionAdminView />}
             {activeAdminMenu === 'system_admin' && <SystemAdminView />}
@@ -1486,89 +1549,4 @@ const TaskMonitorAdminView: React.FC = () => {
   );
 };
 
-// ==========================================
-// 5. 算力管理子视图
-// ==========================================
-const ComputeAdminView: React.FC = () => {
-  return (
-    <div className="rounded-2xl bg-slate-900/80 border border-slate-800 p-8 space-y-6">
-      <div className="flex items-center justify-between border-b border-slate-800 pb-5">
-        <div>
-          <h3 className="text-base font-black text-white">GPU 算力集群与资源调度</h3>
-          <p className="text-xs text-slate-400 mt-1">管理 H800 / RTX 4090 / A100 服务器节点集群、容器资源分配与算力券下发</p>
-        </div>
-        <button className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold transition">
-          + 添加物理算力节点
-        </button>
-      </div>
 
-      <div className="py-16 flex flex-col items-center justify-center text-center space-y-3 text-slate-400">
-        <div className="w-14 h-14 rounded-2xl bg-slate-800 border border-slate-700 flex items-center justify-center text-emerald-400">
-          <Cpu className="w-7 h-7" />
-        </div>
-        <h4 className="text-sm font-bold text-slate-200">算力集群管理控制台已就绪</h4>
-        <p className="text-xs max-w-md text-slate-500">
-          支持节点健康探针、显存占用实时监控、容器按需秒级启停及跨机房算力负载均衡调度。
-        </p>
-      </div>
-    </div>
-  );
-};
-
-// ==========================================
-// 6. 赛事管理子视图
-// ==========================================
-const CompetitionAdminView: React.FC = () => {
-  return (
-    <div className="rounded-2xl bg-slate-900/80 border border-slate-800 p-8 space-y-6">
-      <div className="flex items-center justify-between border-b border-slate-800 pb-5">
-        <div>
-          <h3 className="text-base font-black text-white">赛事中心活动与赛题管理</h3>
-          <p className="text-xs text-slate-400 mt-1">发布各类 AI 竞赛、配置赛道规则、上传评测基准数据集、管理专家评委打分流</p>
-        </div>
-        <button className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold transition">
-          + 创建新赛事
-        </button>
-      </div>
-
-      <div className="py-16 flex flex-col items-center justify-center text-center space-y-3 text-slate-400">
-        <div className="w-14 h-14 rounded-2xl bg-slate-800 border border-slate-700 flex items-center justify-center text-amber-400">
-          <Trophy className="w-7 h-7" />
-        </div>
-        <h4 className="text-sm font-bold text-slate-200">赛事管理控制台已就绪</h4>
-        <p className="text-xs max-w-md text-slate-500">
-          包含【赛事发布流程】、【赛道与基线指标设定】、【选手作品评阅】与【排行榜防作弊校验】等管理模块。
-        </p>
-      </div>
-    </div>
-  );
-};
-
-// ==========================================
-// 7. 系统管理子视图
-// ==========================================
-const SystemAdminView: React.FC = () => {
-  return (
-    <div className="rounded-2xl bg-slate-900/80 border border-slate-800 p-8 space-y-6">
-      <div className="flex items-center justify-between border-b border-slate-800 pb-5">
-        <div>
-          <h3 className="text-base font-black text-white">系统权限与平台参数配置</h3>
-          <p className="text-xs text-slate-400 mt-1">管理员 RBAC 角色权限、操作审计日志、网关密钥及第三方基础设施集成</p>
-        </div>
-        <button className="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-white text-xs font-bold transition">
-          导出审计日志
-        </button>
-      </div>
-
-      <div className="py-16 flex flex-col items-center justify-center text-center space-y-3 text-slate-400">
-        <div className="w-14 h-14 rounded-2xl bg-slate-800 border border-slate-700 flex items-center justify-center text-indigo-400">
-          <Settings className="w-7 h-7" />
-        </div>
-        <h4 className="text-sm font-bold text-slate-200">系统管理配置控制台已就绪</h4>
-        <p className="text-xs max-w-md text-slate-500">
-          支持系统级环境变量监控、安全防护策略（WAF / 频率限制）、短信/邮件通知渠道及第三方模型厂商 API 配置。
-        </p>
-      </div>
-    </div>
-  );
-};

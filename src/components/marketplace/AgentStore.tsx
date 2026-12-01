@@ -87,8 +87,11 @@ export const AgentStore: React.FC = () => {
     (industryFilter !== 'all' ? 1 : 0) +
     (searchQuery.trim() ? 1 : 0);
 
+  // Strictly show only published agents in the public marketplace
+  const publicAgents = agents.filter(a => !a.status || a.status === '已上架');
+
   // Filter and Search Logic
-  const filteredAgents = agents.filter(a => {
+  const filteredAgents = publicAgents.filter(a => {
     // 1. Search Query
     if (searchQuery.trim()) {
       const q = searchQuery.toLowerCase();
@@ -209,8 +212,8 @@ export const AgentStore: React.FC = () => {
             {techForms.map(t => {
               const isActive = techFormFilter === t.key;
               const count = t.key === 'all' 
-                ? agents.length 
-                : agents.filter(a => a.techForm === t.key || a.appType === t.key || (t.key === '工作流' && a.techForm === 'Workflow')).length;
+                ? publicAgents.length 
+                : publicAgents.filter(a => a.techForm === t.key || a.appType === t.key || (t.key === '工作流' && a.techForm === 'Workflow')).length;
 
               return (
                 <button
@@ -253,8 +256,8 @@ export const AgentStore: React.FC = () => {
             {appScenarios.map(s => {
               const isActive = sceneFilter === s.key;
               const count = s.key === 'all'
-                ? agents.length
-                : agents.filter(a => a.scene === s.key || (a.categoryTags && a.categoryTags.includes(s.key))).length;
+                ? publicAgents.length
+                : publicAgents.filter(a => a.scene === s.key || (a.categoryTags && a.categoryTags.includes(s.key))).length;
 
               return (
                 <button
@@ -297,8 +300,8 @@ export const AgentStore: React.FC = () => {
             {industries.map(i => {
               const isActive = industryFilter === i.key;
               const count = i.key === 'all'
-                ? agents.length
-                : agents.filter(a => a.industry === i.key || (a.industryTags && a.industryTags.includes(i.key))).length;
+                ? publicAgents.length
+                : publicAgents.filter(a => a.industry === i.key || (a.industryTags && a.industryTags.includes(i.key))).length;
 
               return (
                 <button

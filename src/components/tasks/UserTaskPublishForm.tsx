@@ -22,7 +22,7 @@ export const UserTaskPublishForm: React.FC<UserTaskPublishFormProps> = ({
   initialTask,
   fromTitle
 }) => {
-  const { addTask, updateTask, showToast, agents, models, datasets, skills } = useApp();
+  const { addTask, updateTask, showToast, agents, models, datasets, skills, computeSpecs, computeImages } = useApp();
   const effectiveFromTitle = fromTitle || (initialTask ? '我的已发布任务' : '任务大厅');
 
   // 1. 任务信息区
@@ -49,44 +49,54 @@ export const UserTaskPublishForm: React.FC<UserTaskPublishFormProps> = ({
     return d.toISOString().slice(0, 19).replace('T', ' ');
   });
 
-  // 3. 推荐平台资源（可选）状态管理
-  const [selectedAgentIds, setSelectedAgentIds] = useState<string[]>(['ag_01']);
+  // 3. 推荐平台资源（可选）状态管理（默认空数组，避免携带不存在的占位 ID）
+  const [selectedAgentIds, setSelectedAgentIds] = useState<string[]>([]);
   const [pendingAgentId, setPendingAgentId] = useState<string>('');
 
-  const [selectedModelIds, setSelectedModelIds] = useState<string[]>(['m_01']);
+  const [selectedModelIds, setSelectedModelIds] = useState<string[]>([]);
   const [pendingModelId, setPendingModelId] = useState<string>('');
 
-  const [selectedDatasetIds, setSelectedDatasetIds] = useState<string[]>(['ds_01']);
+  const [selectedDatasetIds, setSelectedDatasetIds] = useState<string[]>([]);
   const [pendingDatasetId, setPendingDatasetId] = useState<string>('');
 
-  const [selectedSkillIds, setSelectedSkillIds] = useState<string[]>(['sk_01']);
+  const [selectedSkillIds, setSelectedSkillIds] = useState<string[]>([]);
   const [pendingSkillId, setPendingSkillId] = useState<string>('');
 
-  const [selectedEnvSpec, setSelectedEnvSpec] = useState<string>('NVIDIA RTX4090 / 24GB VRAM');
-  const [selectedEnvImage, setSelectedEnvImage] = useState<string>('Ubuntu 22.04 LTS (PyTorch 2.0)');
+  // 环境规格选项（联动后台算力规格）
+  const dynamicSpecOptions = (computeSpecs || [])
+    .filter(s => s.status !== '下架')
+    .map(s => `${s.gpuModel} / ${s.vram} (${s.name})`);
+  const envSpecOptions = Array.from(
+    new Set([
+      ...dynamicSpecOptions,
+      '2核CPU / 8GB 内存',
+      '4核CPU / 16GB 内存',
+      '8核CPU / 32GB 内存'
+    ])
+  );
+
+  // 镜像选项（联动后台算力镜像）
+  const dynamicImageOptions = (computeImages || [])
+    .filter(img => img.status === '已启用' || img.status === '上架')
+    .map(img => img.name);
+  const envImageOptions = Array.from(
+    new Set([
+      ...dynamicImageOptions,
+      'Ubuntu 22.04 LTS (PyTorch 2.0)',
+      'DeepLearning Base Python 3.10'
+    ])
+  );
+
+  const [selectedEnvSpec, setSelectedEnvSpec] = useState<string>(
+    envSpecOptions[0] || 'NVIDIA RTX4090 / 24GB VRAM'
+  );
+  const [selectedEnvImage, setSelectedEnvImage] = useState<string>(
+    envImageOptions[0] || 'Ubuntu 22.04 LTS (PyTorch 2.0)'
+  );
 
   // 4. 发布确认区
   const [confirmInfoValid, setConfirmInfoValid] = useState(true);
   const [agreeProtocol, setAgreeProtocol] = useState(true);
-
-  // 环境规格选项
-  const envSpecOptions = [
-    '2核CPU / 8GB 内存',
-    '4核CPU / 16GB 内存',
-    '8核CPU / 32GB 内存',
-    'NVIDIA T4 / 16GB VRAM',
-    'NVIDIA V100 / 32GB VRAM',
-    'NVIDIA RTX4090 / 24GB VRAM',
-    'NVIDIA A100 / 40GB VRAM'
-  ];
-
-  // 镜像选项
-  const envImageOptions = [
-    'Ubuntu 22.04 LTS (PyTorch 2.0)',
-    'Ubuntu 22.04 LTS (TensorFlow 2.13)',
-    'Ubuntu 20.04 LTS (CUDA 11.8)',
-    'DeepLearning Base Python 3.10'
-  ];
 
   // 初始化预填（编辑模式）
   useEffect(() => {

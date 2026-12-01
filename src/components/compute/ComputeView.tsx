@@ -54,15 +54,18 @@ export const ComputeView: React.FC = () => {
     setCreateComputePreset,
     setDetailInstance, 
     setHistoryModalOpen, 
-    showToast 
+    showToast,
+    requestConfirm
   } = useApp();
 
   // Top Main Tabs: 'available' (可租用实例) | 'my_instances' (我租用的实例) | 'my_images' (我的镜像)
   const [activeTab, setActiveTab] = useState<'available' | 'my_instances' | 'my_images'>('available');
 
-  // Filters for My Instances
+  // Filters & Pagination for My Instances
   const [statusFilter, setStatusFilter] = useState<'all' | 'running' | 'stopped'>('all');
   const [searchQuery, setSearchQuery] = useState('');
+  const [currentPage, setCurrentPage] = useState(1);
+  const pageSize = 5;
   const [selectedInstIds, setSelectedInstIds] = useState<string[]>([]);
   const [copiedId, setCopiedId] = useState<string | null>(null);
 
@@ -134,7 +137,7 @@ export const ComputeView: React.FC = () => {
         return {
           id: s.id,
           title: s.name,
-          availableCards: s.stock ?? Math.floor(Math.random() * 8 + 2),
+          availableCards: s.stock ?? s.maxGpuCount ?? 8,
           hourlyPrice: s.hourlyPrice,
           dayPrice: s.dayPrice ?? Math.round(s.hourlyPrice * 22),
           weekPrice: s.weekPrice ?? Math.round(s.hourlyPrice * 22 * 6.5),
@@ -176,7 +179,7 @@ export const ComputeView: React.FC = () => {
     ];
   }, [computeSpecs]);
 
-  // Filter instances for My Instances Tab
+  // Filter & Paginate instances for My Instances Tab
   const myInstances = gpuInstances.filter(inst => {
     if (statusFilter !== 'all' && inst.status !== statusFilter) return false;
     if (searchQuery.trim()) {
@@ -184,11 +187,16 @@ export const ComputeView: React.FC = () => {
       return (
         inst.name.toLowerCase().includes(q) ||
         inst.id.toLowerCase().includes(q) ||
-        inst.gpuModel.toLowerCase().includes(q)
+        inst.gpuModel.toLowerCase().includes(q) ||
+        (inst.remark || '').toLowerCase().includes(q)
       );
     }
     return true;
   });
+
+  const totalPages = Math.max(1, Math.ceil(myInstances.length / pageSize));
+  const safePage = Math.min(currentPage, totalPages);
+  const paginatedInstances = myInstances.slice((safePage - 1) * pageSize, safePage * pageSize);
 
   const runningInstances = myInstances.filter(i => i.status === 'running');
   const stoppedInstances = myInstances.filter(i => i.status === 'stopped');
@@ -443,12 +451,28 @@ export const ComputeView: React.FC = () => {
                 <input
                   type="text"
                   value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="搜索实例名称，按回车开始搜索"
+                  onChange={(e) => {
+                    setSearchQuery(e.target.value);
+                    setCurrentPage(1);
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      setCurrentPage(1);
+                      showToast(searchQuery.trim() ? `已筛选包含“${searchQuery.trim()}”的实例` : `共 ${myInstances.length} 台实例`);
+                    }
+                  }}
+                  placeholder="搜索实例名称/ID/备注，按回车开始搜索"
                   className="w-full pl-9 pr-3 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-xl outline-none focus:bg-white focus:border-slate-400 text-slate-800 font-medium"
                 />
               </div>
-              <button className="px-3 py-1.5 rounded-xl bg-slate-900 text-white hover:bg-black font-bold text-xs flex items-center gap-1 shrink-0 cursor-pointer transition shadow-2xs">
+              <button
+                type="button"
+                onClick={() => {
+                  setCurrentPage(1);
+                  showToast(searchQuery.trim() ? `已筛选 ${myInstances.length} 台匹配实例` : `共 ${myInstances.length} 台实例`);
+                }}
+                className="px-3 py-1.5 rounded-xl bg-slate-900 text-white hover:bg-black font-bold text-xs flex items-center gap-1 shrink-0 cursor-pointer transition shadow-2xs"
+              >
                 <Filter className="w-3.5 h-3.5" />
                 <span>搜索</span>
               </button>
@@ -456,11 +480,23 @@ export const ComputeView: React.FC = () => {
 
             {/* Pagination Controls */}
             <div className="flex items-center gap-2">
-              <button className="p-1.5 rounded-lg border border-slate-200 text-slate-400 hover:text-slate-600 cursor-pointer">
+              <button
+                type="button"
+                disabled={safePage <= 1}
+                onClick={() => setCurrentPage(p => Math.max(1, p - 1))}
+                className="p-1.5 rounded-lg border border-slate-200 text-slate-500 hover:text-slate-800 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+              >
                 <ChevronLeft className="w-4 h-4" />
               </button>
-              <span className="text-xs font-bold px-2 py-0.5 rounded-md bg-slate-100 text-slate-700">1</span>
-              <button className="p-1.5 rounded-lg border border-slate-200 text-slate-400 hover:text-slate-600 cursor-pointer">
+              <span className="text-xs font-bold px-2.5 py-0.5 rounded-md bg-slate-100 text-slate-700 font-mono">
+                {safePage} / {totalPages}
+              </span>
+              <button
+                type="button"
+                disabled={safePage >= totalPages}
+                onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))}
+                className="p-1.5 rounded-lg border border-slate-200 text-slate-500 hover:text-slate-800 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+              >
                 <ChevronRight className="w-4 h-4" />
               </button>
             </div>
@@ -480,7 +516,7 @@ export const ComputeView: React.FC = () => {
             </div>
           ) : (
             <div className="space-y-4">
-              {myInstances.map((inst) => {
+              {paginatedInstances.map((inst) => {
                 const isRunning = inst.status === 'running';
                 const isStarting = inst.status === 'starting';
                 const isCreatingImage = inst.status === 'creating_image';
@@ -740,9 +776,26 @@ export const ComputeView: React.FC = () => {
                           备注
                         </button>
 
-                        {/* Button 5: 退还实例 (红框) */}
+                        {/* Button 2.5: 关机 / 开机 切换 */}
                         <button
-                          onClick={() => deleteGpuInstance(inst.id)}
+                          onClick={() => toggleGpuInstanceStatus(inst.id)}
+                          className="px-4 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-800 text-xs font-bold cursor-pointer transition flex items-center gap-1.5"
+                        >
+                          {isRunning ? <Square className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
+                          <span>{isRunning ? '关机停费' : '开机启动'}</span>
+                        </button>
+
+                        {/* Button 5: 退还实例 (红框 + 二次确认) */}
+                        <button
+                          onClick={() =>
+                            requestConfirm({
+                              title: '确认退还并释放该算力实例？',
+                              message: `退还实例【${inst.name}】后，容器内未保存的临时数据将被清理，且关联订单将同步结清释放。`,
+                              confirmText: '确认退还',
+                              variant: 'danger',
+                              onConfirm: () => deleteGpuInstance(inst.id)
+                            })
+                          }
                           className="px-4 py-2 rounded-xl border border-red-300 text-red-600 hover:bg-red-50 text-xs font-bold cursor-pointer transition"
                         >
                           退还实例

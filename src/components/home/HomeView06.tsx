@@ -6,6 +6,10 @@ import Lenis from 'lenis';
 import { useApp } from '../../context/AppContext';
 import { CompetitionItem, FeedPost } from '../../types';
 import { AdvisorContactModal } from '../training/AdvisorContactModal';
+import {
+  formatDateToDayDot,
+  getFrontendClassStatus
+} from '../../utils/trainingClassUtils';
 import { ArrowRight, ArrowUpRight, Folder, Puzzle, Eye, ThumbsUp } from 'lucide-react';
 
 gsap.registerPlugin(ScrollTrigger);
@@ -157,34 +161,38 @@ function extractFeaturedSnippet(post: FeedPost): { label: string; lines: string[
 
 interface UpcomingClassDisplayItem {
   id: string;
-  code: string;
   name: string;
   date: string;
   location: string;
   seatsText: string;
   urgent: boolean;
+  actionLabel: string;
 }
 
-const getCompetitionDisplayMeta = (comp: CompetitionItem, fallbackIndex: number) => {
+const getCompetitionDisplayMeta = (comp: CompetitionItem, _fallbackIndex: number) => {
+  const parsedEnd = Date.parse(comp.endTime.replace(' ', 'T'));
+  const diffDays = Number.isFinite(parsedEnd)
+    ? Math.ceil((parsedEnd - Date.now()) / (1000 * 60 * 60 * 24))
+    : null;
+  const isActuallyEnded = comp.status === 'ended' || (diffDays !== null && diffDays <= 0);
+
+  const effectiveStatus: CompetitionItem['status'] = isActuallyEnded ? 'ended' : comp.status;
   const statusLabel =
-    comp.status === 'ongoing' ? '进行中' : comp.status === 'unstarted' ? '未开始' : '已结束';
+    effectiveStatus === 'ongoing' ? '进行中' : effectiveStatus === 'unstarted' ? '未开始' : '已结束';
   const statusDotClass =
-    comp.status === 'ongoing'
+    effectiveStatus === 'ongoing'
       ? 'bg-emerald-600'
-      : comp.status === 'unstarted'
+      : effectiveStatus === 'unstarted'
         ? 'bg-amber-500'
         : 'bg-[#a3a3a3]';
 
-  let deadlineText = '已结束';
-  if (comp.status !== 'ended') {
-    const parsedEnd = Date.parse(comp.endTime.replace(' ', 'T'));
-    const diffDays = Number.isFinite(parsedEnd)
-      ? Math.ceil((parsedEnd - Date.now()) / (1000 * 60 * 60 * 24))
-      : 0;
-    const fallbackDaysList = [14, 21, 29, 18, 25];
-    const displayDays =
-      diffDays > 0 ? diffDays : fallbackDaysList[fallbackIndex % fallbackDaysList.length];
-    deadlineText = `距离截止${displayDays}天`;
+  let deadlineText = '已截止';
+  if (!isActuallyEnded) {
+    if (diffDays !== null && diffDays > 0) {
+      deadlineText = `距离截止${diffDays}天`;
+    } else {
+      deadlineText = effectiveStatus === 'unstarted' ? '即将开赛' : '进行中';
+    }
   }
 
   const firstAward = comp.introduction?.awards?.[0]?.reward;
@@ -203,7 +211,8 @@ export const HomeView06: React.FC = () => {
     competitions,
     openCompetitionDetail,
     homeFeaturedCompetitionIds,
-    homeUpcomingClasses,
+    trainingClasses,
+    openTrainingClassDetail,
     openPostDetailWithOrigin,
     setSelectedPostIdForDetail
   } = useApp();
@@ -216,21 +225,50 @@ export const HomeView06: React.FC = () => {
       .filter((c): c is CompetitionItem => Boolean(c));
   }, [competitions, homeFeaturedCompetitionIds]);
 
-  // 近期开班计划：实时同步后台「首页配置」中的开班计划配置
+  // 近期开班计划：直接取「课程培训 -> 培训班次」列表中的前 4 条公开未删除班次
   const displayedUpcomingClasses = useMemo<UpcomingClassDisplayItem[]>(() => {
-    return homeUpcomingClasses.map((cls) => ({
-      id: cls.id,
-      code: `BATCH-${cls.batchNo.replace(/^batch[-\s]*/i, '').toUpperCase()}`,
-      name: cls.name,
-      date: cls.startDate.replace(/-/g, '.'),
-      location: `${cls.city} · ${cls.mode}`,
-      seatsText: `仅剩 ${cls.remainingSeats} 席`,
-      urgent: cls.remainingSeats <= 5
-    }));
-  }, [homeUpcomingClasses]);
+    return trainingClasses
+      .filter((cls) => !cls.isDeleted && cls.status !== 'hidden')
+      .slice(0, 4)
+      .map((cls) => {
+        const frontendStatus = getFrontendClassStatus(cls);
+        const remaining = Math.max(0, cls.capacity - cls.enrolled);
+        const isEnded = frontendStatus === '已结束';
+        const isUpcoming = frontendStatus === '未开始';
+        const isFull = remaining === 0;
+        const isScarce = !isEnded && remaining > 0 && remaining <= 5;
+
+        const seatsText = isEnded
+          ? '已结束'
+          : isFull
+            ? '已满员'
+            : isScarce
+              ? `仅剩 ${remaining} 席`
+              : `余位 ${remaining} 席`;
+
+        const actionLabel =
+          frontendStatus === '报名中' && !isFull ? '直接报名' : '查看详情';
+
+        return {
+          id: cls.id,
+          name: cls.name,
+          date: formatDateToDayDot(cls.trainingStart),
+          location: cls.city ? `${cls.city} · ${cls.mode}` : cls.mode,
+          seatsText,
+          urgent: isScarce,
+          actionLabel: isUpcoming ? '查看详情' : actionLabel
+        };
+      });
+  }, [trainingClasses]);
 
   // 从 5 个社区板块各挑选 1 条互动量最高的热门帖子，按热度排序（第 1 条为头条大卡，后 4 条为紧凑列表）
-  const { featuredCommunityPost, compactCommunityPosts, featuredSnippet } = useMemo(() => {
+  const {
+    featuredCommunityPost,
+    compactCommunityPosts,
+    featuredSnippet,
+    validPostsCount,
+    communityInteractionsCount
+  } = useMemo(() => {
     const enabledBoardNames = communityBoards
       .filter((b) => b.status === '已启用')
       .sort((a, b) => a.sortWeight - b.sortWeight)
@@ -269,10 +307,16 @@ export const HomeView06: React.FC = () => {
 
     const sortedTop5 = [...pickedByBoard].sort((a, b) => calcScore(b) - calcScore(a));
     const topOne = sortedTop5[0] || null;
+    const totalInteractions = validPosts.reduce(
+      (sum, p) => sum + (p.likesCount || 0) + (p.commentsCount || 0),
+      0
+    );
     return {
       featuredCommunityPost: topOne,
       compactCommunityPosts: sortedTop5.slice(1, 5),
-      featuredSnippet: topOne ? extractFeaturedSnippet(topOne) : null
+      featuredSnippet: topOne ? extractFeaturedSnippet(topOne) : null,
+      validPostsCount: validPosts.length,
+      communityInteractionsCount: totalInteractions
     };
   }, [posts, communityBoards]);
 
@@ -303,8 +347,6 @@ export const HomeView06: React.FC = () => {
 
   // Modals state
   const [opcPartnerModalOpen, setOpcPartnerModalOpen] = useState(false);
-  const [selectedClassForSignup, setSelectedClassForSignup] =
-    useState<UpcomingClassDisplayItem | null>(null);
 
   // =========================================================================
   // 1. Three.js Hero 3D Particle Matrix (Wave / Dome + Mouse Repulsion + Scroll Dispersion)
@@ -1048,11 +1090,11 @@ export const HomeView06: React.FC = () => {
                 <div className="py-4 border-t border-b border-[#eaeaea] flex flex-wrap items-center justify-between gap-x-6 gap-y-2 text-[11.5px] text-[#a3a3a3] font-mono tabular-nums">
                   <div className="flex items-center gap-3.5">
                     <span>
-                      今日新增帖子 <span className="text-[#666666] font-medium">128</span> 篇
+                      社区热帖 <span className="text-[#666666] font-medium">{validPostsCount.toLocaleString('en-US')}</span> 篇
                     </span>
                     <span className="text-[#e5e5e5]">/</span>
                     <span>
-                      在线开发者 <span className="text-[#666666] font-medium">2,400</span> 人
+                      累计互动 <span className="text-[#666666] font-medium">{communityInteractionsCount.toLocaleString('en-US')}</span> 次
                     </span>
                   </div>
                   <span className="text-[#b0b0b0]">实时同步</span>
@@ -1156,20 +1198,15 @@ export const HomeView06: React.FC = () => {
                     displayedUpcomingClasses.map((cls) => (
                       <div
                         key={cls.id}
-                        onClick={() => setSelectedClassForSignup(cls)}
+                        onClick={() => openTrainingClassDetail(cls.id)}
                         className="group -mx-3 px-3 py-4 rounded-[4px] hover:bg-[#fafafa] transition-colors duration-200 cursor-pointer flex flex-col sm:flex-row sm:items-center justify-between gap-3"
                       >
-                        <div className="flex items-start sm:items-center gap-3.5 min-w-0">
-                          <span className="text-[10.5px] font-mono text-[#a3a3a3] tracking-wide w-[66px] shrink-0 pt-0.5 sm:pt-0">
-                            {cls.code}
-                          </span>
-                          <div className="min-w-0">
-                            <div className="text-[14px] font-medium text-[#000000] truncate transition-transform duration-200 group-hover:translate-x-[2px]">
-                              {cls.name}
-                            </div>
-                            <div className="text-[12px] text-[#888888] font-mono mt-0.5 tabular-nums">
-                              {cls.date} · {cls.location}
-                            </div>
+                        <div className="min-w-0">
+                          <div className="text-[14px] font-medium text-[#000000] truncate transition-transform duration-200 group-hover:translate-x-[2px]">
+                            {cls.name}
+                          </div>
+                          <div className="text-[12px] text-[#888888] font-mono mt-0.5 tabular-nums">
+                            {cls.date} · {cls.location}
                           </div>
                         </div>
 
@@ -1185,7 +1222,7 @@ export const HomeView06: React.FC = () => {
                           </span>
 
                           <span className="text-[12.5px] font-medium text-[#1a1a1a] inline-flex items-center gap-1 group-hover:translate-x-0.5 transition-transform whitespace-nowrap">
-                            <span>直接报名</span>
+                            <span>{cls.actionLabel}</span>
                             <ArrowRight className="w-3.5 h-3.5" />
                           </span>
                         </div>
@@ -1576,29 +1613,6 @@ export const HomeView06: React.FC = () => {
           advisorQrHint: '扫码添加专属商务顾问洽谈合作'
         }}
       />
-
-      {/* =====================================================================
-          弹窗 3：近期开班直接报名联系人弹窗（与认证详情「立即开通」弹窗完全一致）
-         ===================================================================== */}
-      {selectedClassForSignup && (
-        <AdvisorContactModal
-          isOpen={true}
-          onClose={() => setSelectedClassForSignup(null)}
-          subtitlePrefix="咨询班次："
-          certification={{
-            id: selectedClassForSignup.code,
-            systemId: 'aigc',
-            name: `${selectedClassForSignup.name}（${selectedClassForSignup.date} · ${selectedClassForSignup.location}）`,
-            advisorContacts: [
-              { label: '联系人', value: '林顾问（认证服务中心）' },
-              { label: '联系电话', value: '400-886-2026 转 802', copyable: true },
-              { label: '电子邮箱', value: 'certification@qianji-ai.cn', copyable: true },
-              { label: '服务时段', value: '工作日 09:00 - 19:00' }
-            ],
-            advisorQrHint: '扫码添加专属顾问获取报名通道'
-          }}
-        />
-      )}
     </div>
   );
 };

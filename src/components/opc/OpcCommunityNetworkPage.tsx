@@ -30,6 +30,16 @@ const POLICY_ICON_MAP: Record<OpcPolicyKey, React.FC<{ className?: string; strok
   工商注册: FileCheck
 };
 
+const formatOpcLocation = (node: OpcCommunityNode, separator: string = ' · '): string => {
+  const city = (node.city || '').trim();
+  const district = (node.district || '').trim();
+  const province = (node.province || '').trim();
+  if (!district || district === city || district === province) {
+    return city || province || '全国节点';
+  }
+  return `${city}${separator}${district}`;
+};
+
 export const OpcCommunityNetworkPage: React.FC = () => {
   const { opcCommunities } = useApp();
 
@@ -269,7 +279,7 @@ export const OpcCommunityNetworkPage: React.FC = () => {
                     {/* 顶部区域：所在区域 + 右上角更多/悬浮 ↗ 图标 */}
                     <div className="flex items-center justify-between gap-3">
                       <span className="text-[12px] text-[#999999]">
-                        {node.city} · {node.district}
+                        {formatOpcLocation(node, ' · ')}
                       </span>
                       <div className="relative w-4 h-4 shrink-0">
                         <MoreHorizontal
@@ -360,7 +370,7 @@ export const OpcCommunityNetworkPage: React.FC = () => {
             {/* 1. 面包屑 + 主标题 + 分割线 */}
             <div className="pr-8">
               <div className="text-[12px] text-[#999999]">
-                {activeCommunity.city} / {activeCommunity.district}
+                {formatOpcLocation(activeCommunity, ' / ')}
               </div>
               <h2
                 id="opc-detail-modal-title"
@@ -468,7 +478,7 @@ export const OpcCommunityNetworkPage: React.FC = () => {
           certification={{
             id: contactCommunity.id,
             systemId: 'aigc',
-            name: `${contactCommunity.name}（${contactCommunity.city} · ${contactCommunity.district}）`,
+            name: `${contactCommunity.name}（${formatOpcLocation(contactCommunity, ' · ')}）`,
             advisorContacts: [
               { label: '联系人', value: contactCommunity.contactName },
               { label: '联系电话', value: contactCommunity.fullPhone, copyable: true },

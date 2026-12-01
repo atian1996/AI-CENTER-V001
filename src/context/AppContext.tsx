@@ -34,9 +34,25 @@ import {
   CommunityBoardItem,
   CertificationSystem,
   CertificationItem,
-  HomeUpcomingClassItem
+  TrainingClassItem,
+  TrainingClassEnrollmentProfile,
+  TrainingClassEnrollmentRecord,
+  HomeUpcomingClassItem,
+  AccountTransaction,
+  ConfirmDialogOptions,
+  AigcRaceWorkItem,
+  GlobalCommunityComment,
+  PlatformSystemConfig,
+  SystemAuditLogItem
 } from '../types';
 import { validateTextOnlyComment } from '../utils/commentValidator';
+import {
+  useSyncedStorage,
+  formatNow,
+  formatDateSlashNow,
+  formatShortTimeNow,
+  formatTodayDate
+} from '../utils/syncedStorage';
 import { 
   initialUserProfile, 
   initialOnboardingTasks, 
@@ -51,8 +67,10 @@ import {
   mockFeedPosts, 
   mockApiKeys, 
   mockPointRecords, 
-  mockCompetitions 
+  mockCompetitions,
+  mockAccountTransactions
 } from '../data/mockData';
+import { mockAdminComments25 } from '../data/mockCommunityComments';
 import { 
   initialAdminModels, 
   initialModelCallRecords, 
@@ -73,10 +91,228 @@ import {
   MOCK_CERTIFICATIONS
 } from '../data/mockCertificationData';
 import {
+  createInitialTrainingClasses,
+  createInitialTrainingEnrollments
+} from '../data/mockTrainingClasses';
+import {
+  formatDateTimeMinutes,
+  getAdminClassStatus
+} from '../utils/trainingClassUtils';
+import {
   MOCK_OPC_COMMUNITIES,
   OpcCommunityNode
 } from '../data/mockOpcCommunities';
 import { inferProvinceByCity } from '../data/chinaRegions';
+
+// 服务商简称标准化映射（统一前后台模型服务商筛选项）
+export const normalizeModelProviderName = (provider?: string): string => {
+  if (!provider) return '官方直连';
+  if (provider.includes('百度') || provider.includes('千帆')) return '百度千帆';
+  if (provider.includes('腾讯')) return '腾讯云';
+  if (provider.includes('阿里') || provider.includes('百炼')) return '阿里云百炼';
+  if (provider.includes('华为') || provider.includes('ModelArts')) return '华为云';
+  if (provider.includes('火山')) return '火山引擎';
+  if (provider.includes('天翼')) return '天翼云';
+  if (provider.includes('无问芯穹')) return '无问芯穹';
+  if (provider.includes('官方')) return '官方原生直连';
+  return provider;
+};
+
+// 从计费规则自动派生前台价格展示字段
+export const deriveModelPricesFromRules = (
+  rules?: ModelItem['billingRules'],
+  fallbackInput?: string,
+  fallbackOutput?: string
+): { priceInput: string; priceOutput: string } => {
+  if (!rules || rules.length === 0) {
+    return {
+      priceInput: fallbackInput || '免费',
+      priceOutput: fallbackOutput || '免费'
+    };
+  }
+  const formatRulePrice = (r: NonNullable<ModelItem['billingRules']>[number]) => {
+    const p = Number(r.price ?? 0);
+    if (!p || p <= 0) return '免费';
+    const unitLabel = r.unit.includes('M tokens')
+      ? '/M tokens'
+      : r.unit.includes('千字符')
+      ? '/千字符'
+      : r.unit.includes('张')
+      ? '/张'
+      : r.unit.includes('秒')
+      ? '/秒'
+      : `/${r.unit}`;
+    return `¥${p}${unitLabel}`;
+  };
+  const inputRule = rules.find(r => r.direction === '输入' && r.modality === '文本') || rules.find(r => r.direction === '输入');
+  const outputRule = rules.find(r => r.direction === '输出' && r.modality === '文本') || rules.find(r => r.direction === '输出');
+  return {
+    priceInput: inputRule ? formatRulePrice(inputRule) : (fallbackInput || '免费'),
+    priceOutput: outputRule ? formatRulePrice(outputRule) : (fallbackOutput || '免费')
+  };
+};
+
+export const INITIAL_AIGC_RACE_WORKS: AigcRaceWorkItem[] = [
+  {
+    id: 'aigc-work-1',
+    competitionId: 'comp-01',
+    theme: '时间的褶皱',
+    title: '《折叠纪元：两万年一瞬》',
+    summary:
+      '以时间为可折叠的视觉介质，通过多段 AI 形变转场与人脸跨年龄一致性控制，将地质变迁与生命记忆编织于同一镜头的时空折叠中。',
+    submitTime: '2026-11-28 14:01',
+    status: '通过',
+    reviewComment: '审核通过，画面美学质量、镜头叙事节奏与 AI 无缝形变转场表现突出，符合命题核心立意。',
+    author: 'atian01',
+    duration: '04:02',
+    views: 128,
+    votes: 2,
+    reviewScore: 90,
+    aiTools: 'Midjourney V6, Kling AI, Suno AI, Topaz Video AI',
+    creativeNote:
+      '以时间为可折叠的视觉介质，通过多段 AI 形变转场与人脸跨年龄一致性控制，将两万年地质变迁与个体生命记忆编织于同一镜头的时空折叠中。',
+    coverImage:
+      'https://images.unsplash.com/photo-1634017839464-5c339ebe3cb4?w=800&auto=format&fit=crop&q=80'
+  },
+  {
+    id: 'aigc-work-2',
+    competitionId: 'comp-01',
+    theme: '回声边界',
+    title: '《镜面回声室：破壁计划》',
+    summary:
+      '将算法信息流具象为无限循环的镜面空间与数据壁垒，通过多重平行剪辑与电子音向交响乐的渐进转折，隐喻打破数字孤岛的精神觉醒。',
+    submitTime: '2026-11-28 14:15',
+    status: '待审核',
+    reviewComment: '作品已进入专家初审队列，正在核验成片分辨率、AI 生成占比与工具链说明，预计 24 小时内反馈结果。',
+    author: 'atian01',
+    duration: '11:34',
+    views: 94,
+    votes: 2,
+    reviewScore: 87.75,
+    aiTools: 'Midjourney V6, Runway Gen-3, Luma Dream Machine, Udio',
+    creativeNote:
+      '将算法信息流具象为镜面循环空间与流动数据壁垒，通过多重平行剪辑与电子音向交响乐的渐进转折，隐喻打破数字孤岛的精神觉醒。',
+    coverImage:
+      'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?w=800&auto=format&fit=crop&q=80'
+  },
+  {
+    id: 'aigc-work-3',
+    competitionId: 'comp-01',
+    theme: '附近消亡史',
+    title: '《老街报刊亭的最后一个清晨》',
+    summary:
+      '以写实冷暖光影与三维重建技术复刻正在消失的街角报刊亭与清晨菜场，融合环境白噪音合成，唤醒数字时代人们对“物理附近”的温度记忆。',
+    submitTime: '2026-11-28 13:58',
+    status: '不通过',
+    reviewComment: '审核不通过：附加信息中缺少核心分镜生成工具链说明，且片尾 15 秒存在非 AI 实拍素材占比超限情况，请补充说明并修改后重新提交。',
+    author: 'atian01',
+    duration: '00:20',
+    views: 63,
+    votes: 1,
+    reviewScore: 85.8,
+    aiTools: 'Flux.1, 3DGS Reconstruction, Kling AI, ElevenLabs SFX',
+    creativeNote:
+      '以冷暖自然光影重建老城街角报刊亭与清晨菜市场的温情烟火气，融合环境白噪音合成，唤起数字时代人们对“物理附近”的情感连接。',
+    coverImage:
+      'https://images.unsplash.com/photo-1477959858617-67f85cf4f1df?w=800&auto=format&fit=crop&q=80'
+  },
+  {
+    id: 'aigc-work-4',
+    competitionId: 'comp-01',
+    theme: '时间的褶皱',
+    title: '《白昼尽头的钟表匠》',
+    summary:
+      '运用微距延时与子弹时间 AI 动效，呈现古老机械钟楼在百年风化与未来光年跃迁之间的诗意交错。',
+    submitTime: '2026-11-28 11:20',
+    status: '通过',
+    reviewComment: '审核通过，光影质感与时间凝结节奏掌控精准，音画契合度高。',
+    author: 'lin_studio',
+    duration: '03:18',
+    views: 81,
+    votes: 2,
+    reviewScore: 86.5,
+    aiTools: 'Flux.1, Runway Gen-3, Suno AI',
+    creativeNote:
+      '通过微距生长与逆向腐蚀动效，将机械齿轮的微观刻度与城市百年变迁压缩进三分钟的沉浸影像。',
+    coverImage:
+      'https://images.unsplash.com/photo-1518770660439-4636190af475?w=800&auto=format&fit=crop&q=80'
+  },
+  {
+    id: 'aigc-work-5',
+    competitionId: 'comp-01',
+    theme: '回声边界',
+    title: '《算法之外的第七扇窗》',
+    summary:
+      '以极简建筑几何与超现实流体粒子勾勒信息茧房的透明边界，记录主角穿透数据矩阵重新看见真实天空的瞬间。',
+    submitTime: '2026-11-28 09:42',
+    status: '通过',
+    reviewComment: '审核通过，视觉符号高度统一，艺术概念与主题契合紧密。',
+    author: 'echo_lab',
+    duration: '02:54',
+    views: 72,
+    votes: 1,
+    reviewScore: 84.2,
+    aiTools: 'Midjourney V6, Luma Dream Machine, Udio',
+    creativeNote:
+      '用单色几何空间象征算法推荐的重复回响，在尾声引入自然光谱打破封闭视域。',
+    coverImage:
+      'https://images.unsplash.com/photo-1451187580459-43490279c0fa?w=800&auto=format&fit=crop&q=80'
+  }
+];
+
+const DEFAULT_SYSTEM_CONFIG: PlatformSystemConfig = {
+  platformAnnouncement: '平台算力资源池已完成新一轮扩容，A100/RTX 4090 实例全面开放按量计费。',
+  announcementEnabled: true,
+  requirePostAudit: true,
+  requireTaskAudit: true,
+  requireAssetAudit: true,
+  allowPublicRegistration: true,
+  newUserBonusAmount: 20,
+  maintenanceMode: false
+};
+
+const INITIAL_AUDIT_LOGS: SystemAuditLogItem[] = [
+  {
+    id: 'alog_01',
+    time: '2026-11-29 10:15:22',
+    operator: '管理员',
+    module: '赛事管理',
+    action: '审核 AIGC 参赛作品',
+    target: '《折叠纪元：两万年一瞬》 -> 通过',
+    result: '成功',
+    ip: '10.12.8.41'
+  },
+  {
+    id: 'alog_02',
+    time: '2026-11-29 09:48:05',
+    operator: '管理员',
+    module: 'AI 集市',
+    action: '更新模型计费规则',
+    target: 'DeepSeek V4 Pro',
+    result: '成功',
+    ip: '10.12.8.41'
+  },
+  {
+    id: 'alog_03',
+    time: '2026-11-28 18:30:19',
+    operator: '系统调度',
+    module: '算力工坊',
+    action: '资源池心跳巡检',
+    target: '华东-上海智算中心',
+    result: '成功',
+    ip: '127.0.0.1'
+  },
+  {
+    id: 'alog_04',
+    time: '2026-11-28 16:05:44',
+    operator: '管理员',
+    module: '技术社区',
+    action: '启用先审后发策略',
+    target: '全局发帖审核开关',
+    result: '成功',
+    ip: '10.12.8.41'
+  }
+];
 
 interface AppContextType {
   // Navigation State
@@ -120,11 +356,19 @@ interface AppContextType {
   openInviteModal: () => void;
   user: UserProfile;
   setUser: React.Dispatch<React.SetStateAction<UserProfile>>;
+  updateUserProfile: (updates: Partial<UserProfile>) => void;
   checkInToday: () => void;
   hasCheckedInToday: boolean;
   pointRecords: PointRecord[];
+  accountTransactions: AccountTransaction[];
+  recordAccountTransaction: (tx: Omit<AccountTransaction, 'id' | 'time'> & { time?: string }) => void;
   onboardingTasks: OnboardingTask[];
   completeOnboardingTask: (taskId: string) => void;
+
+  // Global Confirm Dialog (replaces window.confirm / window.alert)
+  confirmDialog: ConfirmDialogOptions | null;
+  requestConfirm: (options: ConfirmDialogOptions) => void;
+  closeConfirmDialog: () => void;
 
   // Notifications
   notifications: AppNotification[];
@@ -149,6 +393,21 @@ interface AppContextType {
   setTrainingSystems: React.Dispatch<React.SetStateAction<CertificationSystem[]>>;
   trainingCourses: CertificationItem[];
   setTrainingCourses: React.Dispatch<React.SetStateAction<CertificationItem[]>>;
+  trainingClasses: TrainingClassItem[];
+  setTrainingClasses: React.Dispatch<React.SetStateAction<TrainingClassItem[]>>;
+  trainingClassEnrollments: TrainingClassEnrollmentRecord[];
+  setTrainingClassEnrollments: React.Dispatch<React.SetStateAction<TrainingClassEnrollmentRecord[]>>;
+  enrolledTrainingClassIds: string[];
+  savedEnrollmentProfile: TrainingClassEnrollmentProfile | null;
+  enrollTrainingClass: (
+    classId: string,
+    profile: TrainingClassEnrollmentProfile
+  ) => { ok: boolean; error?: string };
+  stopTrainingClassRegistration: (classId: string) => void;
+  softDeleteTrainingClasses: (classIds: string[]) => void;
+  pendingTrainingClassId: string | null;
+  setPendingTrainingClassId: React.Dispatch<React.SetStateAction<string | null>>;
+  openTrainingClassDetail: (classId: string) => void;
   homeFeaturedCompetitionIds: string[];
   setHomeFeaturedCompetitionIds: React.Dispatch<React.SetStateAction<string[]>>;
   homeUpcomingClasses: HomeUpcomingClassItem[];
@@ -205,11 +464,26 @@ interface AppContextType {
   addModelCallRecord: (record: Partial<ModelCallRecord>) => void;
   modelUserConsumptions: ModelUserConsumption[];
 
-  // Competitions
+  // Competitions & AIGC Race Works
   competitions: CompetitionItem[];
+  setCompetitions: React.Dispatch<React.SetStateAction<CompetitionItem[]>>;
   selectedCompetitionId: string | null;
   setSelectedCompetitionId: (id: string | null) => void;
   openCompetitionDetail: (compId: string) => void;
+  followedCompetitionIds: string[];
+  toggleFollowCompetition: (compId: string) => void;
+  aigcRaceWorks: AigcRaceWorkItem[];
+  setAigcRaceWorks: React.Dispatch<React.SetStateAction<AigcRaceWorkItem[]>>;
+  addAigcRaceWork: (work: AigcRaceWorkItem) => void;
+  updateAigcRaceWork: (id: string, updates: Partial<AigcRaceWorkItem>) => void;
+  deleteAigcRaceWork: (id: string) => void;
+  auditAigcRaceWork: (id: string, status: AigcRaceWorkItem['status'], reviewComment: string, reviewScore?: number) => void;
+
+  // System Config & Audit Logs
+  systemConfig: PlatformSystemConfig;
+  setSystemConfig: React.Dispatch<React.SetStateAction<PlatformSystemConfig>>;
+  auditLogs: SystemAuditLogItem[];
+  addAuditLog: (module: string, action: string, target: string, result?: '成功' | '失败' | '告警') => void;
 
   // Action Modals & Task Flow
   createAgentModalOpen: boolean;
@@ -241,6 +515,8 @@ interface AppContextType {
   // 充值中心弹窗
   rechargeModalOpen: boolean;
   setRechargeModalOpen: (open: boolean) => void;
+  rechargeDefaultAmount: number;
+  setRechargeDefaultAmount: (amount: number) => void;
   openRechargeModal: (defaultAmount?: number) => void;
 
   // 我租用的实例与我的镜像
@@ -290,13 +566,21 @@ interface AppContextType {
   toggleCommunityBoardStatus: (id: string) => void;
   deleteCommunityBoard: (id: string) => boolean;
 
-  // 帖子操作与防刷
+  // 帖子操作、评论与收藏全局同步
   updatePost: (id: string, updates: Partial<FeedPost>) => void;
   deletePost: (id: string) => void;
   togglePinPost: (id: string) => void;
   toggleEssentialPost: (id: string) => void;
   recordPostView: (postId: string) => void;
   hasUserViewedPost: (postId: string) => boolean;
+  collectedPostIds: string[];
+  toggleCollectPost: (postId: string) => void;
+  communityComments: GlobalCommunityComment[];
+  setCommunityComments: React.Dispatch<React.SetStateAction<GlobalCommunityComment[]>>;
+  addCommunityComment: (postId: string, content: string) => boolean;
+  addCommunityReply: (commentId: string, content: string, replyToUser?: string) => boolean;
+  deleteCommunityComment: (commentId: string) => void;
+  toggleCommunityCommentStatus: (commentId: string) => void;
 
   // Toast System
   toast: string | null;
@@ -400,10 +684,61 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [authModalMode, setAuthModalMode] = useState<'login' | 'register'>('register');
   const [isInviteModalOpen, setIsInviteModalOpen] = useState<boolean>(false);
 
-  const [user, setUser] = useState<UserProfile>(initialUserProfile);
-  const [hasCheckedInToday, setHasCheckedInToday] = useState<boolean>(false);
-  const [pointRecords, setPointRecords] = useState<PointRecord[]>(mockPointRecords);
+  const [user, setUser] = useSyncedStorage<UserProfile>('xctf_user_profile_v1', initialUserProfile);
+  const [lastCheckInDate, setLastCheckInDate] = useSyncedStorage<string>('xctf_last_checkin_date_v1', '');
+  const hasCheckedInToday = lastCheckInDate === formatTodayDate();
+  const [pointRecords, setPointRecords] = useSyncedStorage<PointRecord[]>('xctf_point_records_v1', mockPointRecords);
+  const [accountTransactions, setAccountTransactions] = useSyncedStorage<AccountTransaction[]>(
+    'xctf_account_transactions_v1',
+    mockAccountTransactions
+  );
   const [onboardingTasks, setOnboardingTasks] = useState<OnboardingTask[]>(initialOnboardingTasks);
+  const [confirmDialog, setConfirmDialog] = useState<ConfirmDialogOptions | null>(null);
+
+  const requestConfirm = (options: ConfirmDialogOptions) => {
+    setConfirmDialog(options);
+  };
+
+  const closeConfirmDialog = () => {
+    setConfirmDialog(null);
+  };
+
+  const recordAccountTransaction = (tx: Omit<AccountTransaction, 'id' | 'time'> & { time?: string }) => {
+    const newTx: AccountTransaction = {
+      id: `tx_${Date.now()}_${Math.floor(Math.random() * 899 + 100)}`,
+      time: tx.time || formatShortTimeNow(),
+      ...tx
+    };
+    setAccountTransactions(prev => [newTx, ...prev]);
+  };
+
+  const [systemConfig, setSystemConfig] = useSyncedStorage<PlatformSystemConfig>(
+    'xctf_system_config_v1',
+    DEFAULT_SYSTEM_CONFIG
+  );
+  const [auditLogs, setAuditLogs] = useSyncedStorage<SystemAuditLogItem[]>(
+    'xctf_audit_logs_v1',
+    INITIAL_AUDIT_LOGS
+  );
+
+  const addAuditLog = (
+    module: string,
+    action: string,
+    target: string,
+    result: '成功' | '失败' | '告警' = '成功'
+  ) => {
+    const item: SystemAuditLogItem = {
+      id: `alog_${Date.now()}_${Math.floor(Math.random() * 899 + 100)}`,
+      time: formatNow(true),
+      operator: user.name || '管理员',
+      module,
+      action,
+      target,
+      result,
+      ip: '10.12.8.41'
+    };
+    setAuditLogs(prev => [item, ...prev].slice(0, 200));
+  };
 
   const [notifications, setNotifications] = useState<AppNotification[]>(() => 
     initialNotifications.filter(n => 
@@ -427,7 +762,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     'ag_new_10'
   ];
 
-  const [agents, setAgents] = useState<AgentItem[]>(() => 
+  const [agents, setAgents] = useSyncedStorage<AgentItem[]>('xctf_agents_v1', () => 
     mockAgents.map(a => {
       const origForm = (a.techForm || a.appType || 'Agent') as string;
       const mappedForm = origForm === 'Chatflow' ? '对话流' : origForm === 'Workflow' ? '工作流' : (origForm || 'Agent');
@@ -447,6 +782,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
       return {
         ...a,
+        status: a.status || '已上架',
         isPurchased: a.isPurchased || INITIAL_PURCHASED_IDS.includes(a.id),
         techForm: mappedForm as any,
         scene: sceneVal as any,
@@ -454,17 +790,28 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         categoryTags: a.categoryTags && a.categoryTags.length > 0 ? a.categoryTags : [sceneVal as any],
         industryTags: a.industryTags && a.industryTags.length > 0 ? a.industryTags : [industryVal as any],
         slogan: a.slogan || a.description?.slice(0, 30) || '高阶自动化智能体应用',
-        subscribersCount: a.subscribersCount || Math.floor(Math.random() * 450 + 90),
+        subscribersCount: a.subscribersCount || 218,
       };
     })
   );
-  const [models, setModels] = useState<ModelItem[]>(initialAdminModels);
+  const [models, setModels] = useSyncedStorage<ModelItem[]>('xctf_models_v1', initialAdminModels);
   const [modelCallRecords, setModelCallRecords] = useState<ModelCallRecord[]>(initialModelCallRecords);
   const [modelUserConsumptions, setModelUserConsumptions] = useState<ModelUserConsumption[]>(initialUserConsumptions);
 
   const addModel = (modelData: Partial<ModelItem>) => {
-    const nowStr = new Date().toISOString().replace('T', ' ').substring(0, 19);
+    const nowStr = formatNow(true);
     const newId = modelData.id || modelData.modelCodeName || `model-${Date.now()}`;
+    const derivedProvider = normalizeModelProviderName(modelData.deploymentProvider);
+    const syncedProviderList =
+      modelData.providerList && modelData.providerList.length > 0
+        ? Array.from(new Set(modelData.providerList.map(normalizeModelProviderName)))
+        : [derivedProvider];
+    const effectiveRules = modelData.billingRules || [
+      { id: `br_${Date.now()}_1`, modality: '文本', direction: '输入' as const, unit: 'Token（按M tokens）', price: 1.0 },
+      { id: `br_${Date.now()}_2`, modality: '文本', direction: '输出' as const, unit: 'Token（按M tokens）', price: 3.0 }
+    ];
+    const derivedPrices = deriveModelPricesFromRules(effectiveRules, modelData.priceInput, modelData.priceOutput);
+
     const newModel: ModelItem = {
       id: newId,
       name: modelData.name || '新模型',
@@ -473,7 +820,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       logo: modelData.logo || 'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?w=150&auto=format&fit=crop&q=80',
       brief: modelData.brief || modelData.description?.slice(0, 30) || '高可用多模态大模型',
       downloadUrl: modelData.downloadUrl || '',
-      providerList: modelData.providerList || ['智算网关'],
       modelCodeName: modelData.modelCodeName || newId,
       versionName: modelData.versionName || `${modelData.name || 'Model'} 正式版`,
       typeTag: (modelData.modalities?.[0] as any) || (modelData.typeTag as any) || '文本',
@@ -488,11 +834,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       authType: modelData.authType || 'API Key',
       authCredential: modelData.authCredential || '',
       timeoutSeconds: modelData.timeoutSeconds || 30,
-      billingRules: modelData.billingRules || [
-        { id: `br_${Date.now()}_1`, modality: '文本', direction: '输入', unit: 'Token（按M tokens）', price: 1.0 },
-        { id: `br_${Date.now()}_2`, modality: '文本', direction: '输出', unit: 'Token（按M tokens）', price: 3.0 }
-      ],
-      billingRuleSummary: modelData.billingRuleSummary || '输入文本¥1.0/M tokens，输出文本¥3.0/M tokens',
+      billingRules: effectiveRules,
+      billingRuleSummary: modelData.billingRuleSummary || `输入${derivedPrices.priceInput}，输出${derivedPrices.priceOutput}`,
       protocols: modelData.protocols || ['Chat Completions'],
       status: modelData.status || '已上架',
       totalTokensUsed: '0 tokens',
@@ -501,8 +844,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       cachedPrice: '¥0.01 /M tokens',
       throughputTps: 80,
       availabilityPercent: 99.9,
-      priceInput: modelData.priceInput || '¥1.0/M tokens',
-      priceOutput: modelData.priceOutput || '¥3.0/M tokens',
       tags: modelData.tags || ['新模型', '高性能'],
       description: modelData.description || '这是新创建的模型实例。',
       apiDocContent: modelData.apiDocContent || '### API 调用说明\n支持标准请求格式。',
@@ -514,25 +855,46 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       apiDocsUrl: 'https://docs.local',
       createdAt: nowStr,
       updatedAt: nowStr,
-      ...modelData
+      ...modelData,
+      providerList: syncedProviderList,
+      priceInput: derivedPrices.priceInput,
+      priceOutput: derivedPrices.priceOutput
     };
 
     setModels(prev => [newModel, ...prev]);
+    addAuditLog('模型管理', '新增模型', newModel.name);
     showToast(`模型【${newModel.name}】已成功${newModel.status === '草稿' ? '保存为草稿' : '创建并上架'}！`);
   };
 
   const updateModel = (id: string, updates: Partial<ModelItem>) => {
-    const nowStr = new Date().toISOString().replace('T', ' ').substring(0, 19);
+    const nowStr = formatNow(true);
     setModels(prev => prev.map(m => {
       if (m.id === id) {
+        const nextRules = updates.billingRules ?? m.billingRules;
+        const derivedPrices = updates.billingRules
+          ? deriveModelPricesFromRules(nextRules, updates.priceInput ?? m.priceInput, updates.priceOutput ?? m.priceOutput)
+          : {
+              priceInput: updates.priceInput ?? m.priceInput,
+              priceOutput: updates.priceOutput ?? m.priceOutput
+            };
+        const nextProviderList =
+          updates.providerList && updates.providerList.length > 0
+            ? Array.from(new Set(updates.providerList.map(normalizeModelProviderName)))
+            : updates.deploymentProvider
+            ? [normalizeModelProviderName(updates.deploymentProvider)]
+            : m.providerList;
         return {
           ...m,
           ...updates,
+          providerList: nextProviderList,
+          priceInput: derivedPrices.priceInput,
+          priceOutput: derivedPrices.priceOutput,
           updatedAt: nowStr
         };
       }
       return m;
     }));
+    addAuditLog('模型管理', '更新模型配置', updates.name || id);
     showToast('模型配置已成功更新！');
   };
 
@@ -608,7 +970,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
   };
 
-  const [datasets, setDatasets] = useState<DatasetItem[]>(() =>
+  const [datasets, setDatasets] = useSyncedStorage<DatasetItem[]>('xctf_datasets_v1', () =>
     mockDatasets.map((ds, idx) => {
       const isPlatform = ds.uploaderType === 'platform' || idx % 2 === 0 || ds.id === 'ds_powerbi_retail';
       return {
@@ -660,6 +1022,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const addDataset = (datasetData: Partial<DatasetItem>) => {
     const newId = `ds_${Date.now()}`;
+    const nowSlash = formatDateSlashNow();
     const newDs: DatasetItem = {
       id: newId,
       name: datasetData.name || '新建数据集',
@@ -667,7 +1030,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       author: user.name || '平台运营管理员',
       authorAvatar: user.avatar || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=100&auto=format&fit=crop&q=80',
       authorOrg: 'AI运营中心',
-      updatedAt: '2026/08/20 10:00',
+      updatedAt: nowSlash,
       relativeTime: '刚刚',
       viewsCount: 1,
       downloadCount: 0,
@@ -706,21 +1069,24 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     };
 
     setDatasets(prev => [newDs, ...prev]);
+    addAuditLog('数据集管理', '新增数据集', newDs.name);
     showToast(`数据集【${newDs.name}】已成功${newDs.status === '草稿' ? '保存为草稿' : '创建并发布'}！`);
   };
 
   const updateDataset = (id: string, updates: Partial<DatasetItem>) => {
+    const nowSlash = formatDateSlashNow();
     setDatasets(prev => prev.map(ds => {
       if (ds.id === id) {
         return {
           ...ds,
           ...updates,
-          updatedAt: '2026/08/20 10:00',
+          updatedAt: nowSlash,
           relativeTime: '刚刚'
         };
       }
       return ds;
     }));
+    addAuditLog('数据集管理', '更新数据集', updates.name || id);
     showToast('数据集配置已成功更新！');
   };
 
@@ -820,7 +1186,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     });
     showToast('标签排序已更新');
   };
-  const [skills, setSkills] = useState<SkillPluginItem[]>(() =>
+  const [skills, setSkills] = useSyncedStorage<SkillPluginItem[]>('xctf_skills_v1', () =>
     mockSkills.map((sk, idx) => {
       const isPlatform = sk.uploaderType === 'platform' || sk.isOfficial || idx % 2 === 0;
       return {
@@ -1029,14 +1395,15 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       if (ds.id === id) {
         return {
           ...ds,
-          status: action === 'pass' ? '已下架' : '已驳回', // 刚通过审核的数据集默认为下架状态
+          status: action === 'pass' ? '已通过' : '已驳回',
           auditReason: reason || (action === 'pass' ? '符合平台数据集规范，审核通过' : '数据集元数据或样本文件不符合规范，请修改后重新提交'),
-          auditTime: new Date().toISOString().replace('T', ' ').substring(0, 16)
+          auditTime: formatNow(false)
         };
       }
       return ds;
     }));
-    showToast(`数据集审核已完成：【${action === 'pass' ? '审核通过（默认下架）' : '已驳回'}】`);
+    addAuditLog('数据集审核', action === 'pass' ? '审核通过' : '审核驳回', id);
+    showToast(`数据集审核已完成：【${action === 'pass' ? '审核通过（待上架）' : '已驳回'}】`);
   };
 
   // 后台将已通过的数据集上架
@@ -1056,14 +1423,15 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       if (sk.id === id) {
         return {
           ...sk,
-          status: action === 'pass' ? '已下架' : '已驳回', // 刚通过审核的 Skill 默认为下架状态
+          status: action === 'pass' ? '已通过' : '已驳回',
           auditReason: reason || (action === 'pass' ? '代码与安全规范检查通过，准予通过' : '插件代码或权限配置不合规，请检查后重新提交'),
-          auditTime: new Date().toISOString().replace('T', ' ').substring(0, 16)
+          auditTime: formatNow(false)
         };
       }
       return sk;
     }));
-    showToast(`Skill 插件审核已完成：【${action === 'pass' ? '审核通过（默认下架）' : '已驳回'}】`);
+    addAuditLog('Skill 审核', action === 'pass' ? '审核通过' : '审核驳回', id);
+    showToast(`Skill 插件审核已完成：【${action === 'pass' ? '审核通过（待上架）' : '已驳回'}】`);
   };
 
   // 后台将已通过的 Skill 上架
@@ -1167,16 +1535,20 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setSkills(prev => prev.map(s => s.id === skill.id ? { ...s, downloadsCount: (s.downloadsCount || 0) + 1, installs: (s.installs || 0) + 1 } : s));
     showToast(`正在下载【${skill.name}】插件源码包...`);
   };
-  const [favoriteAgentIds, setFavoriteAgentIds] = useState<string[]>(['ag_01', 'ag_03']);
-  const [tasks, setTasks] = useState<TaskItem[]>(mockRichTasks);
+  const [favoriteAgentIds, setFavoriteAgentIds] = useSyncedStorage<string[]>('xctf_favorite_agents_v1', ['ag_01', 'ag_03']);
+  const [tasks, setTasks] = useSyncedStorage<TaskItem[]>('xctf_tasks_v1', mockRichTasks);
   const [courses] = useState<CourseItem[]>(mockCourses);
-  const [gpuInstances, setGpuInstances] = useState<GPUInstance[]>(mockGpuInstances);
-  const [myCustomImages, setMyCustomImages] = useState<MyCustomImage[]>(mockMyCustomImages);
+  const [gpuInstances, setGpuInstances] = useSyncedStorage<GPUInstance[]>('xctf_gpu_instances_v1', mockGpuInstances);
+  const [myCustomImages, setMyCustomImages] = useSyncedStorage<MyCustomImage[]>('xctf_my_custom_images_v1', mockMyCustomImages);
   const [rechargeModalOpen, setRechargeModalOpen] = useState<boolean>(false);
+  const [rechargeDefaultAmount, setRechargeDefaultAmount] = useState<number>(100);
   const [userImageQuota, setUserImageQuota] = useState<number>(200); // 默认存储配额 200 GB
   const [userImageAutoCleanupDays, setUserImageAutoCleanupDays] = useState<number>(180); // 长期未使用清理阈值 180 天
 
   const openRechargeModal = (defaultAmount?: number) => {
+    if (defaultAmount && defaultAmount > 0) {
+      setRechargeDefaultAmount(defaultAmount);
+    }
     setRechargeModalOpen(true);
   };
 
@@ -1280,15 +1652,25 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return {};
   });
 
-  const [posts, setPosts] = useState<FeedPost[]>(mockFeedPosts);
-  const [apiKeys, setApiKeys] = useState<ApiKeyItem[]>(mockApiKeys);
+  const [posts, setPosts] = useSyncedStorage<FeedPost[]>('xctf_posts_v1', mockFeedPosts);
+  const [collectedPostIds, setCollectedPostIds] = useSyncedStorage<string[]>('xctf_collected_posts_v1', []);
+  const [communityComments, setCommunityComments] = useSyncedStorage<GlobalCommunityComment[]>(
+    'xctf_community_comments_v1',
+    () =>
+      mockAdminComments25.map(c => ({
+        ...c,
+        status: '正常' as const,
+        replies: []
+      }))
+  );
+  const [apiKeys, setApiKeys] = useSyncedStorage<ApiKeyItem[]>('xctf_api_keys_v1', mockApiKeys);
   
   // 算力工坊后台管理状态
-  const [computeSpecs, setComputeSpecs] = useState<ComputeSpecItem[]>(mockComputeSpecs);
-  const [computeImages, setComputeImages] = useState<ComputeImageAdminItem[]>(mockComputeImages);
-  const [computePools, setComputePools] = useState<ComputePoolItem[]>(mockComputePools);
-  const [computeOrders, setComputeOrders] = useState<ComputeOrderItem[]>(mockComputeOrders);
-  const [computeRunningInstances, setComputeRunningInstances] = useState<ComputeRunningInstanceItem[]>(mockRunningInstances);
+  const [computeSpecs, setComputeSpecs] = useSyncedStorage<ComputeSpecItem[]>('xctf_compute_specs_v1', mockComputeSpecs);
+  const [computeImages, setComputeImages] = useSyncedStorage<ComputeImageAdminItem[]>('xctf_compute_images_v1', mockComputeImages);
+  const [computePools, setComputePools] = useSyncedStorage<ComputePoolItem[]>('xctf_compute_pools_v1', mockComputePools);
+  const [computeOrders, setComputeOrders] = useSyncedStorage<ComputeOrderItem[]>('xctf_compute_orders_v1', mockComputeOrders);
+  const [computeRunningInstances, setComputeRunningInstances] = useSyncedStorage<ComputeRunningInstanceItem[]>('xctf_compute_running_v1', mockRunningInstances);
   const [computeSettlements, setComputeSettlements] = useState<ComputeSettlementItem[]>(mockComputeSettlements);
 
   // 算力后台联动高亮与定位状态
@@ -1616,12 +1998,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   // 4. 实例订单操作与双向联动
   const stopComputeOrder = (orderId: string) => {
-    const nowStr = new Date().toISOString().replace('T', ' ').substring(0, 19);
-    let linkedInstId: string | undefined;
+    const nowStr = formatNow(true);
+    const targetOrder = computeOrders.find(o => o.id === orderId || o.orderNo === orderId);
+    const linkedInstId = targetOrder?.instanceId;
 
     setComputeOrders(prev => prev.map(o => {
       if (o.id === orderId || o.orderNo === orderId) {
-        linkedInstId = o.instanceId;
         const newTimeline = [
           ...(o.timeline || []),
           { time: nowStr, status: '已停止', title: '管理员强制关机', description: '管理员从后台控制台下发停机指令，GPU计算资源已停止计费挂起', operator: `${user.name} (管理员)` }
@@ -1663,18 +2045,21 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         }
         return inst;
       }));
+      // 双向回写前台 gpuInstances
+      setGpuInstances(prev => prev.map(g => (g.id === linkedInstId ? { ...g, status: 'stopped' } : g)));
     }
 
-    showToast(`订单 ${orderId} 对应实例已强制停机，并同步更新运行监控状态`);
+    addAuditLog('算力订单', '强制停机', orderId);
+    showToast(`订单 ${orderId} 对应实例已强制停机，并同步更新前后台实例状态`);
   };
 
   const releaseComputeOrder = (orderId: string) => {
-    const nowStr = new Date().toISOString().replace('T', ' ').substring(0, 19);
-    let linkedInstId: string | undefined;
+    const nowStr = formatNow(true);
+    const targetOrder = computeOrders.find(o => o.id === orderId || o.orderNo === orderId);
+    const linkedInstId = targetOrder?.instanceId;
 
     setComputeOrders(prev => prev.map(o => {
       if (o.id === orderId || o.orderNo === orderId) {
-        linkedInstId = o.instanceId;
         const newTimeline = [
           ...(o.timeline || []),
           { time: nowStr, status: '已释放', title: '实例强制释放销毁', description: '管理员从后台彻底释放实例资源，回收显卡硬件并结清账单', operator: `${user.name} (管理员)` }
@@ -1690,15 +2075,19 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       return o;
     }));
 
-    // 实例已释放，不再占用实时运维硬件监控，安全从监控大盘中移除
+    // 实例已释放，不再占用实时运维硬件监控，安全从监控大盘与前台列表同步移除
     setComputeRunningInstances(prev => prev.filter(inst => {
       if (inst.orderId === orderId || (linkedInstId && (inst.id === linkedInstId || inst.instanceId === linkedInstId))) {
         return false;
       }
       return true;
     }));
+    if (linkedInstId) {
+      setGpuInstances(prev => prev.filter(g => g.id !== linkedInstId));
+    }
 
-    showToast(`订单 ${orderId} 实例资源已强制释放并销毁，监控列表已同步移除`);
+    addAuditLog('算力订单', '强制释放销毁', orderId);
+    showToast(`订单 ${orderId} 实例资源已强制释放并销毁，前后台列表已同步移除`);
   };
 
   const retryComputeOrder = (orderId: string) => {
@@ -1893,12 +2282,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const stopComputeRunningInstance = (id: string) => {
-    const nowStr = new Date().toISOString().replace('T', ' ').substring(0, 19);
-    let targetOrderId: string | undefined;
+    const nowStr = formatNow(true);
+    const targetInst = computeRunningInstances.find(i => i.id === id || i.instanceId === id);
+    const targetOrderId = targetInst?.orderId;
 
     setComputeRunningInstances(prev => prev.map(i => {
       if (i.id === id || i.instanceId === id) {
-        targetOrderId = i.orderId;
         const newLogs = [
           ...(i.logs || []),
           { time: nowStr.slice(11), level: 'WARN' as const, message: 'Instance manually powered off from monitor console.', source: 'Ops Console' }
@@ -1942,20 +2331,21 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       }));
     }
 
-    showToast(`实例 ${id} 已安全关机，对应订单状态已联动更新为【已停止】`);
+    // 同步回写前台 gpuInstances
+    setGpuInstances(prev => prev.map(g => (g.id === id || g.id === targetInst?.instanceId ? { ...g, status: 'stopped' } : g)));
+
+    addAuditLog('运行监控', '强制关机', id);
+    showToast(`实例 ${id} 已安全关机，前后台状态与订单已联动更新为【已停止】`);
   };
 
   const releaseComputeRunningInstance = (id: string) => {
-    const nowStr = new Date().toISOString().replace('T', ' ').substring(0, 19);
-    let targetOrderId: string | undefined;
-
+    const nowStr = formatNow(true);
     const targetInst = computeRunningInstances.find(i => i.id === id || i.instanceId === id);
-    if (targetInst) {
-      targetOrderId = targetInst.orderId;
-    }
+    const targetOrderId = targetInst?.orderId;
 
-    // 从监控列表中安全移除
+    // 从监控列表与前台列表中安全移除
     setComputeRunningInstances(prev => prev.filter(i => i.id !== id && i.instanceId !== id));
+    setGpuInstances(prev => prev.filter(g => g.id !== id && g.id !== targetInst?.instanceId));
 
     // 同步更新订单状态为已释放
     setComputeOrders(prev => prev.map(o => {
@@ -1975,7 +2365,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       return o;
     }));
 
-    showToast(`实例 ${id} 已彻底释放并销毁，对应订单已结清并更新为【已释放】`);
+    addAuditLog('运行监控', '强制释放实例', id);
+    showToast(`实例 ${id} 已彻底释放并销毁，前后台与对应订单已同步更新为【已释放】`);
   };
 
   // 6. 对账结算操作
@@ -2217,9 +2608,53 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const [selectedCompareModels, setSelectedCompareModels] = useState<ModelItem[]>([]);
 
-  // Competitions
-  const [competitions] = useState<CompetitionItem[]>(mockCompetitions);
+  // Competitions & AIGC Race Works (cross-window synced)
+  const [competitions, setCompetitions] = useSyncedStorage<CompetitionItem[]>('xctf_competitions_v1', mockCompetitions);
   const [selectedCompetitionId, setSelectedCompetitionId] = useState<string | null>(null);
+  const [followedCompetitionIds, setFollowedCompetitionIds] = useSyncedStorage<string[]>('xctf_followed_competitions_v1', ['comp-01']);
+  const [aigcRaceWorks, setAigcRaceWorks] = useSyncedStorage<AigcRaceWorkItem[]>('xctf_aigc_race_works_v1', INITIAL_AIGC_RACE_WORKS);
+
+  const toggleFollowCompetition = (compId: string) => {
+    const comp = competitions.find(c => c.id === compId);
+    const already = followedCompetitionIds.includes(compId);
+    setFollowedCompetitionIds(prev => (already ? prev.filter(id => id !== compId) : [...prev, compId]));
+    showToast(already ? `已取消关注【${comp?.title || '该赛事'}】` : `已关注【${comp?.title || '该赛事'}】，赛程更新将第一时间通知您`);
+  };
+
+  const addAigcRaceWork = (work: AigcRaceWorkItem) => {
+    setAigcRaceWorks(prev => [work, ...prev]);
+  };
+
+  const updateAigcRaceWork = (id: string, updates: Partial<AigcRaceWorkItem>) => {
+    setAigcRaceWorks(prev => prev.map(w => (w.id === id ? { ...w, ...updates } : w)));
+  };
+
+  const deleteAigcRaceWork = (id: string) => {
+    setAigcRaceWorks(prev => prev.filter(w => w.id !== id));
+  };
+
+  const auditAigcRaceWork = (
+    id: string,
+    status: AigcRaceWorkItem['status'],
+    reviewComment: string,
+    reviewScore?: number
+  ) => {
+    const target = aigcRaceWorks.find(w => w.id === id);
+    setAigcRaceWorks(prev =>
+      prev.map(w =>
+        w.id === id
+          ? {
+              ...w,
+              status,
+              reviewComment: reviewComment.trim() || w.reviewComment,
+              reviewScore: reviewScore !== undefined ? reviewScore : w.reviewScore
+            }
+          : w
+      )
+    );
+    addAuditLog('赛事管理', `审核 AIGC 作品 (${status})`, target?.title || id);
+    showToast(`作品【${target?.title || id}】审核状态已更新为「${status}」`);
+  };
 
   // Tab reset keys to force fresh initial view on menu switches
   const [tabResetKey, setTabResetKey] = useState<Record<MainTabType, number>>({
@@ -2238,8 +2673,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [isAdminMode, setIsAdminMode] = useState<boolean>(false);
   const [activeAdminMenu, setActiveAdminMenu] = useState<AdminMenuKey>('eco_dashboard');
 
-  // 课程培训体系与课程数据（前后台实时同步）
-  const [trainingSystems, setTrainingSystems] = useState<CertificationSystem[]>(() =>
+  // 课程培训体系与课程数据（前后台实时同步 + 跨窗口持久化）
+  const [trainingSystems, setTrainingSystems] = useSyncedStorage<CertificationSystem[]>('xctf_training_systems_v1', () =>
     CERTIFICATION_SYSTEMS.map((sys, idx) => ({
       ...sys,
       status: sys.status ?? 'public',
@@ -2247,7 +2682,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       createdAt: sys.createdAt ?? `2026-10-1${idx + 1} 09:30`
     }))
   );
-  const [trainingCourses, setTrainingCourses] = useState<CertificationItem[]>(() =>
+  const [trainingCourses, setTrainingCourses] = useSyncedStorage<CertificationItem[]>('xctf_training_courses_v1', () =>
     MOCK_CERTIFICATIONS.map((course, idx) => ({
       ...course,
       status: course.status ?? 'public',
@@ -2257,13 +2692,151 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }))
   );
 
+  // 培训班次数据及报名记录（持久化并支持跨标签页实时同步）
+  const TRAINING_CLASSES_STORAGE_KEY = 'xctf_training_classes_v4';
+  const TRAINING_ENROLLMENTS_STORAGE_KEY = 'xctf_training_enrollments_v2';
+
+  const [trainingClasses, setTrainingClasses] = useSyncedStorage<TrainingClassItem[]>(
+    TRAINING_CLASSES_STORAGE_KEY,
+    () => createInitialTrainingClasses()
+  );
+  const [trainingClassEnrollments, setTrainingClassEnrollments] = useSyncedStorage<TrainingClassEnrollmentRecord[]>(
+    TRAINING_ENROLLMENTS_STORAGE_KEY,
+    () => createInitialTrainingEnrollments(createInitialTrainingClasses())
+  );
+  const [enrolledTrainingClassIds, setEnrolledTrainingClassIds] = useSyncedStorage<string[]>(
+    'xctf_enrolled_training_classes_v2',
+    []
+  );
+  const [savedEnrollmentProfile, setSavedEnrollmentProfile] =
+    useSyncedStorage<TrainingClassEnrollmentProfile | null>(
+      'xctf_training_enrollment_profile_v1',
+      null
+    );
+  const [pendingTrainingClassId, setPendingTrainingClassId] = useState<string | null>(null);
+
+  const openTrainingClassDetail = (classId: string) => {
+    setPendingTrainingClassId(classId);
+    setActiveTab('training');
+    window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
+  };
+
+  const enrollTrainingClass = (
+    classId: string,
+    profile: TrainingClassEnrollmentProfile
+  ): { ok: boolean; error?: string } => {
+    // 优先读取最新存储快照以兜底并发/跨标签页抢座场景
+    let latestClasses = trainingClasses;
+    try {
+      const raw = window.localStorage.getItem(TRAINING_CLASSES_STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) {
+          latestClasses = parsed;
+        }
+      }
+    } catch {
+      // ignore storage read error
+    }
+
+    const targetClass = latestClasses.find((c) => c.id === classId && !c.isDeleted);
+    if (!targetClass) {
+      return { ok: false, error: '未找到对应培训班次或该班次已下架。' };
+    }
+
+    const liveStatus = getAdminClassStatus(targetClass);
+    if (liveStatus === '未开始') {
+      return { ok: false, error: '该班次尚未到达报名开始时间，暂无法报名。' };
+    }
+    if (liveStatus === '已停止' || liveStatus === '已结束') {
+      setTrainingClasses(latestClasses);
+      return { ok: false, error: '该班次报名已截止，请选择其他班次。' };
+    }
+
+    const remaining = Math.max(0, targetClass.capacity - targetClass.enrolled);
+    if (remaining <= 0) {
+      setTrainingClasses(latestClasses);
+      return {
+        ok: false,
+        error: '抱歉，该班次名额刚刚被抢空，请选择其他班次。'
+      };
+    }
+
+    const sanitizedProfile: TrainingClassEnrollmentProfile = {
+      realName: profile.realName.trim(),
+      email: profile.email.trim(),
+      identity: profile.identity,
+      organization: profile.organization?.trim() || '',
+      education: profile.education || '',
+      majorOrRole: profile.majorOrRole?.trim() || '',
+      goals: Array.isArray(profile.goals) ? [...profile.goals] : []
+    };
+
+    // 持久化个人报名资料，供后续报名其他班次自动回填
+    setSavedEnrollmentProfile(sanitizedProfile);
+
+    const alreadyEnrolled = enrolledTrainingClassIds.includes(classId);
+    if (!alreadyEnrolled) {
+      setTrainingClasses((prev) =>
+        prev.map((cls) =>
+          cls.id === classId
+            ? { ...cls, enrolled: Math.min(cls.capacity, cls.enrolled + 1) }
+            : cls
+        )
+      );
+      setEnrolledTrainingClassIds((prev) => (prev.includes(classId) ? prev : [...prev, classId]));
+
+      // 同步写入班次报名用户列表，供后台「查看报名」实时展示与导出
+      const newRecord: TrainingClassEnrollmentRecord = {
+        id: `enr-${classId}-${Date.now()}`,
+        classId,
+        username: user.name || '极客开发者',
+        realName: sanitizedProfile.realName,
+        phone: user.phone || '13800138866',
+        email: sanitizedProfile.email,
+        identity: sanitizedProfile.identity,
+        organization: sanitizedProfile.organization,
+        education: sanitizedProfile.education,
+        majorOrRole: sanitizedProfile.majorOrRole,
+        goals: sanitizedProfile.goals,
+        enrolledAt: formatDateTimeMinutes(new Date())
+      };
+      setTrainingClassEnrollments((prev) => [newRecord, ...prev]);
+    }
+
+    return { ok: true };
+  };
+
+  const stopTrainingClassRegistration = (classId: string) => {
+    setTrainingClasses((prev) =>
+      prev.map((cls) =>
+        cls.id === classId
+          ? { ...cls, isForceStopped: true, registrationStatus: '已停止' }
+          : cls
+      )
+    );
+    showToast('已强制停止该班次报名，前台报名入口已立即关闭。');
+  };
+
+  const softDeleteTrainingClasses = (classIds: string[]) => {
+    if (classIds.length === 0) return;
+    const idSet = new Set(classIds);
+    // 逻辑删除班次，并同步清空对应报名数据
+    setTrainingClasses((prev) =>
+      prev.map((cls) => (idSet.has(cls.id) ? { ...cls, isDeleted: true, enrolled: 0 } : cls))
+    );
+    setTrainingClassEnrollments((prev) => prev.filter((rec) => !idSet.has(rec.classId)));
+    setEnrolledTrainingClassIds((prev) => prev.filter((id) => !idSet.has(id)));
+    showToast(`已删除选中的 ${classIds.length} 个班次，相关报名数据已同步清空。`);
+  };
+
   // 首页第二栏配置（近期热门赛事 ID 列表 + 近期开班计划列表，前后台实时同步）
-  const [homeFeaturedCompetitionIds, setHomeFeaturedCompetitionIds] = useState<string[]>([
+  const [homeFeaturedCompetitionIds, setHomeFeaturedCompetitionIds] = useSyncedStorage<string[]>('xctf_home_featured_comps_v1', [
     'comp-01',
     'comp-04',
     'comp-02'
   ]);
-  const [homeUpcomingClasses, setHomeUpcomingClasses] = useState<HomeUpcomingClassItem[]>([
+  const [homeUpcomingClasses, setHomeUpcomingClasses] = useSyncedStorage<HomeUpcomingClassItem[]>('xctf_home_upcoming_classes_v1', [
     {
       id: 'home-cls-87',
       batchNo: '87',
@@ -2579,27 +3152,132 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     showToast('API Key 已撤销失效');
   };
 
+  const updateUserProfile = (updates: Partial<UserProfile>) => {
+    const oldName = user.name;
+    const nextName = updates.name?.trim();
+    const nextAvatar = updates.avatar;
+
+    setUser(prev => ({ ...prev, ...updates }));
+
+    // 级联同步修改昵称/头像，避免历史发布任务、帖子、资产因姓名不匹配而失联
+    if ((nextName && nextName !== oldName) || nextAvatar) {
+      const targetName = nextName || oldName;
+      const targetAvatar = nextAvatar || user.avatar;
+
+      setTasks(prev =>
+        prev.map(t => ({
+          ...t,
+          publisher: t.publisher === oldName ? targetName : t.publisher,
+          publisherAvatar: t.publisher === oldName ? targetAvatar : t.publisherAvatar,
+          takers: t.takers?.map(tk =>
+            tk.username === oldName || tk.username === `${oldName} (你)`
+              ? { ...tk, username: tk.username.includes('(你)') ? `${targetName} (你)` : targetName, userAvatar: targetAvatar }
+              : tk
+          ),
+          submissions: t.submissions?.map(sub =>
+            sub.username === oldName || sub.username === `${oldName} (你)`
+              ? { ...sub, username: sub.username.includes('(你)') ? `${targetName} (你)` : targetName, userAvatar: targetAvatar }
+              : sub
+          ),
+          winner:
+            t.winner && (t.winner.username === oldName || t.winner.username === `${oldName} (你)`)
+              ? { ...t.winner, username: t.winner.username.includes('(你)') ? `${targetName} (你)` : targetName, userAvatar: targetAvatar }
+              : t.winner
+        }))
+      );
+
+      setPosts(prev =>
+        prev.map(p =>
+          p.author === oldName
+            ? { ...p, author: targetName, authorAvatar: targetAvatar }
+            : p
+        )
+      );
+
+      setCommunityComments(prev =>
+        prev.map(c =>
+          c.author === oldName
+            ? { ...c, author: targetName, authorAvatar: targetAvatar }
+            : c
+        )
+      );
+
+      setAgents(prev =>
+        prev.map(a =>
+          a.author === oldName
+            ? { ...a, author: targetName, authorAvatar: targetAvatar }
+            : a
+        )
+      );
+
+      setDatasets(prev =>
+        prev.map(d =>
+          d.author === oldName || d.uploaderName === oldName
+            ? {
+                ...d,
+                author: d.author === oldName ? targetName : d.author,
+                uploaderName: d.uploaderName === oldName ? targetName : d.uploaderName,
+                authorAvatar: d.author === oldName ? targetAvatar : d.authorAvatar
+              }
+            : d
+        )
+      );
+
+      setSkills(prev =>
+        prev.map(s =>
+          s.developer === oldName || s.uploaderName === oldName
+            ? {
+                ...s,
+                developer: s.developer === oldName ? targetName : s.developer,
+                uploaderName: s.uploaderName === oldName ? targetName : s.uploaderName,
+                developerAvatar: s.developer === oldName ? targetAvatar : s.developerAvatar
+              }
+            : s
+        )
+      );
+    }
+  };
+
   const checkInToday = () => {
     if (hasCheckedInToday) {
       showToast('今日已签到，明日再来吧！');
       return;
     }
-    setHasCheckedInToday(true);
+    const todayStr = formatTodayDate();
+    setLastCheckInDate(todayStr);
     const earnedPoints = 5;
+    const prevPoints = user.points;
+    const nextPoints = prevPoints + earnedPoints;
+    const nextDays = (user.continuousCheckInDays || 0) + 1;
+
     setUser(prev => ({
       ...prev,
       points: prev.points + earnedPoints,
-      todayEarnedPoints: prev.todayEarnedPoints + earnedPoints
+      todayEarnedPoints: prev.todayEarnedPoints + earnedPoints,
+      continuousCheckInDays: nextDays
     }));
+
     const newRecord: PointRecord = {
       id: `pr_${Date.now()}`,
       title: '每日签到领积分',
       amount: earnedPoints,
       type: 'earn',
       source: '每日签到',
-      timestamp: '刚刚'
+      timestamp: formatShortTimeNow()
     };
     setPointRecords(prev => [newRecord, ...prev]);
+
+    recordAccountTransaction({
+      type: '积分获取',
+      category: 'points_earn',
+      detail: '每日签到',
+      amountText: `+${earnedPoints}分`,
+      balanceChangeText: `${prevPoints.toLocaleString()}→${nextPoints.toLocaleString()}分`,
+      status: '成功',
+      source: '每日签到',
+      pointsAmountNum: earnedPoints,
+      remark: `连续签到第${nextDays}天`
+    });
 
     // Update onboarding task
     setOnboardingTasks(prev => prev.map(t => t.actionKey === 'checkin' ? { ...t, completed: true } : t));
@@ -2663,35 +3341,51 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       return;
     }
 
+    const prevBal = user.balance;
+    const nextBal = Math.max(0, Number((prevBal - cashReq).toFixed(2)));
+    const prevPts = user.points;
+    const nextPts = Math.max(0, prevPts - pointsReq);
+
     // 资金与积分转入冻结
     setUser(prev => ({
       ...prev,
-      balance: Math.max(0, prev.balance - cashReq),
-      frozenBalance: (prev.frozenBalance || 0) + cashReq,
+      balance: Math.max(0, Number((prev.balance - cashReq).toFixed(2))),
+      frozenBalance: Number(((prev.frozenBalance || 0) + cashReq).toFixed(2)),
       points: Math.max(0, prev.points - pointsReq),
       frozenPoints: (prev.frozenPoints || 0) + pointsReq
     }));
 
+    const nowStr = formatNow(true);
+    const defaultEndStr = new Date(Date.now() + 14 * 86400000).toISOString().replace('T', ' ').substring(0, 19);
+    const effectiveEndTime = newTaskData.endTime || defaultEndStr;
+    const effectiveDeadline = newTaskData.deadline || effectiveEndTime.slice(0, 10);
+
     const newTask: TaskItem = {
       id: `tsk_${Date.now()}`,
       title: newTaskData.title?.trim() || '未命名任务',
-      taskType: '标准任务',
+      taskType: newTaskData.taskType || '标准任务',
+      maxTakersLimit: newTaskData.maxTakersLimit,
       brief: newTaskData.brief || newTaskData.description?.replace(/<[^>]+>/g, '').slice(0, 50) || '任务简述',
       domain: newTaskData.domain || '技术开发',
       difficulty: newTaskData.difficulty || '简单',
+      recommendedResources: newTaskData.recommendedResources,
       description: newTaskData.description || '',
       acceptanceCriteria: newTaskData.acceptanceCriteria || '',
       cashReward: cashReq,
       pointsReward: pointsReq,
       totalCashReward: cashReq,
       totalPointsReward: pointsReq,
-      startTime: newTaskData.startTime || new Date().toISOString().replace('T', ' ').substring(0, 19),
-      endTime: newTaskData.endTime || new Date(Date.now() + 14 * 86400000).toISOString().replace('T', ' ').substring(0, 19),
-      remainingDays: 14,
+      startTime: newTaskData.startTime || nowStr,
+      endTime: effectiveEndTime,
+      deadline: effectiveDeadline,
+      remainingDays: Math.max(
+        1,
+        Math.ceil((new Date(effectiveEndTime.replace(' ', 'T')).getTime() - Date.now()) / 86400000) || 14
+      ),
       publisher: user.name,
       publisherAvatar: user.avatar,
-      publishTime: new Date().toISOString().replace('T', ' ').substring(0, 19),
-      status: '审核中', // 发布任务默认进入审核中
+      publishTime: nowStr,
+      status: systemConfig.requireTaskAudit ? '审核中' : '进行中',
       acceptedCount: 0,
       submittedCount: 0,
       verifiedCount: 0,
@@ -2703,7 +3397,39 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     };
 
     setTasks(prev => [newTask, ...prev]);
-    showToast(`任务【${newTask.title}】已提交审核！已预付托管 ¥${cashReq.toLocaleString()} 及 ${pointsReq} 积分`);
+
+    if (cashReq > 0) {
+      recordAccountTransaction({
+        type: '消费',
+        category: 'expense',
+        detail: `任务赏金托管-${newTask.title}`,
+        amountText: `-¥${cashReq.toFixed(2)}`,
+        balanceChangeText: `¥${prevBal.toFixed(2)}→¥${nextBal.toFixed(2)}`,
+        status: '成功',
+        scene: '任务托管',
+        productName: newTask.title,
+        remark: '发布任务预付托管资金'
+      });
+    }
+    if (pointsReq > 0) {
+      recordAccountTransaction({
+        type: '积分消耗',
+        category: 'points_spend',
+        detail: `任务积分托管-${newTask.title}`,
+        amountText: `-${pointsReq}分`,
+        balanceChangeText: `${prevPts.toLocaleString()}→${nextPts.toLocaleString()}分`,
+        status: '成功',
+        purpose: '任务悬赏托管',
+        pointsAmountNum: pointsReq,
+        remark: newTask.title
+      });
+    }
+
+    showToast(
+      systemConfig.requireTaskAudit
+        ? `任务【${newTask.title}】已提交审核！已预付托管 ¥${cashReq.toLocaleString()} 及 ${pointsReq} 积分`
+        : `任务【${newTask.title}】已直接发布上线！`
+    );
   };
 
   const auditTask = (taskId: string, approved: boolean, remark?: string) => {
@@ -3142,18 +3868,31 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const adminUpdateTask = (id: string, updates: Partial<TaskItem>) => {
+    const existing = tasks.find(t => t.id === id);
+    const oldCash = existing?.cashReward ?? 0;
+    const newCash = updates.cashReward !== undefined ? Number(updates.cashReward) : oldCash;
+    const cashDiff = newCash - oldCash;
+
     setTasks(prev => prev.map(t => {
       if (t.id === id) {
         return {
           ...t,
           ...updates,
-          totalCashReward: updates.cashReward !== undefined ? updates.cashReward : t.totalCashReward,
+          cashReward: newCash,
+          bounty: newCash,
+          totalCashReward: newCash,
           totalPointsReward: updates.pointsReward !== undefined ? updates.pointsReward : t.totalPointsReward,
+          deadline: updates.endTime ? updates.endTime.slice(0, 10) : t.deadline
         };
       }
       return t;
     }));
-    showToast(`任务【${updates.title || '内容'}】已成功更新保存！`);
+    addAuditLog('任务管理', '编辑任务配置', updates.title || existing?.title || id);
+    showToast(
+      cashDiff !== 0
+        ? `任务【${updates.title || existing?.title || '内容'}】已保存！赏金差额 ${cashDiff > 0 ? `+¥${cashDiff}` : `-¥${Math.abs(cashDiff)}`} 请注意托管对账同步`
+        : `任务【${updates.title || existing?.title || '内容'}】已成功更新保存！`
+    );
   };
 
   const submitTaskBid = (taskId: string, proposal: string, quoteAmount: number, estimatedDays: number, attachments?: string[]) => {
@@ -3173,42 +3912,91 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const launchGpuInstance = (scene: GPUInstance['scene'], gpuModel: string, imageName: string, customOpts?: Partial<GPUInstance>) => {
-    let hourlyCost = 2.5;
-    if (gpuModel.includes('4090') || gpuModel.includes('3090')) hourlyCost = 2.90;
-    if (gpuModel.includes('V100') || gpuModel.includes('A10')) hourlyCost = 8.0;
-    if (gpuModel.includes('A100')) hourlyCost = 25.0;
-
+    const matchedSpec = computeSpecs.find(
+      s => s.gpuModel === gpuModel || s.name === gpuModel || s.name.includes(gpuModel) || gpuModel.includes(s.gpuModel)
+    );
     const instanceType = customOpts?.instanceType || 'container';
     const gpuCount = customOpts?.gpuCount || 1;
     const region = customOpts?.region || '华北 · 北京';
     const billingType = customOpts?.billingType || '按量计费';
 
+    // 优先使用弹窗传入的真实总单价，否则按规格表计算
+    let totalHourlyCost = customOpts?.hourlyCost;
+    if (totalHourlyCost === undefined || totalHourlyCost <= 0) {
+      let unitPrice = matchedSpec?.hourlyPrice || 2.5;
+      if (!matchedSpec) {
+        if (gpuModel.includes('4090') || gpuModel.includes('3090')) unitPrice = 2.9;
+        if (gpuModel.includes('V100') || gpuModel.includes('A10')) unitPrice = 8.0;
+        if (gpuModel.includes('A100')) unitPrice = 25.0;
+      }
+      totalHourlyCost = Number((unitPrice * gpuCount).toFixed(2));
+    }
+
+    // 计算初始预扣费（按量计费预扣1小时，日租/周租/月租按规格套餐价）
+    let upfrontCharge = totalHourlyCost;
+    if (billingType.includes('日租')) {
+      upfrontCharge = Number(((matchedSpec?.dayPrice || totalHourlyCost * 20) * (matchedSpec ? gpuCount : 1)).toFixed(2));
+    } else if (billingType.includes('周租')) {
+      upfrontCharge = Number(((matchedSpec?.weekPrice || totalHourlyCost * 120) * (matchedSpec ? gpuCount : 1)).toFixed(2));
+    } else if (billingType.includes('月租')) {
+      upfrontCharge = Number(((matchedSpec?.monthPrice || totalHourlyCost * 450) * (matchedSpec ? gpuCount : 1)).toFixed(2));
+    }
+
+    if (user.balance < upfrontCharge) {
+      showToast(`账户余额不足（需预扣 ¥${upfrontCharge.toFixed(2)}，当前余额 ¥${user.balance.toFixed(2)}），请先充值！`);
+      openRechargeModal(Math.ceil(upfrontCharge - user.balance));
+      return;
+    }
+
+    const prevBal = user.balance;
+    const nextBal = Math.max(0, Number((prevBal - upfrontCharge).toFixed(2)));
+    setUser(prev => ({
+      ...prev,
+      balance: Math.max(0, Number((prev.balance - upfrontCharge).toFixed(2)))
+    }));
+
+    const nowStr = formatNow(true);
+    const instId = `inst_${instanceType === 'server' ? 's' : 'c'}_${Date.now().toString().slice(-5)}`;
+    const orderId = `ord_${Date.now().toString().slice(-6)}`;
+    const orderNo = `ORD-${formatTodayDate().replace(/-/g, '')}-${Date.now().toString().slice(-4)}`;
+    const publicIp = customOpts?.publicIp || `120.24.${Math.floor(Math.random() * 200 + 10)}.${Math.floor(Math.random() * 200 + 10)}`;
+    const vramText =
+      customOpts?.vram ||
+      (matchedSpec?.vramValue
+        ? `${matchedSpec.vramValue * gpuCount} ${matchedSpec.vramUnit || 'GB'}`
+        : gpuModel.includes('A100')
+        ? `${80 * gpuCount} GB`
+        : `${24 * gpuCount} GB`);
+
     const newInst: GPUInstance = {
-      id: `inst_${instanceType === 'server' ? 's' : 'c'}_${Date.now().toString().slice(-4)}`,
-      name: customOpts?.name || `${scene.toLowerCase()}-${gpuModel.split(' ')[0].toLowerCase()}-node`,
+      id: instId,
+      name: customOpts?.name || `${(scene || 'notebook').toLowerCase()}-${gpuModel.split(' ')[0].toLowerCase()}-node`,
       instanceType,
-      scene,
+      scene: scene || 'Notebook开发',
       gpuModel,
       gpuCount,
-      vram: gpuModel.includes('A100') ? `${80 * gpuCount} GB` : gpuModel.includes('24GB') || gpuModel.includes('4090') || gpuModel.includes('3090') ? `${24 * gpuCount} GB` : '16 GB',
-      cpu: customOpts?.cpu || '16 核',
-      ram: customOpts?.ram || '64 GB',
+      vram: vramText,
+      cpu: customOpts?.cpu || `${(matchedSpec?.cpu || 16) * gpuCount} 核`,
+      ram: customOpts?.ram || `${(matchedSpec?.ram || 64) * gpuCount} GB`,
+      disk: customOpts?.disk || `${(matchedSpec?.disk || 300) * gpuCount} GB`,
       region,
       billingType,
       status: 'running',
+      autoReturnOnExpiry: customOpts?.autoReturnOnExpiry ?? false,
+      startTime: nowStr.slice(0, 16),
       systemDisk: customOpts?.systemDisk || (instanceType === 'server' ? '100GB NVMe' : '50GB NVMe'),
       dataDisk: customOpts?.dataDisk || '200GB NVMe',
-      publicIp: customOpts?.publicIp || `120.24.${Math.floor(Math.random()*200+10)}.${Math.floor(Math.random()*200+10)}`,
+      publicIp,
       osName: customOpts?.osName || 'Ubuntu 22.04 LTS (Docker 26.1)',
       ipAddress: `10.240.18.${Math.floor(Math.random() * 90 + 10)}:8888`,
       runningHours: 0.1,
-      hourlyCost: hourlyCost * gpuCount,
-      totalCost: (hourlyCost * gpuCount) * 0.1,
-      createdAt: '刚刚',
+      hourlyCost: totalHourlyCost,
+      totalCost: upfrontCharge,
+      createdAt: nowStr.slice(0, 16),
       jupyterUrl: instanceType === 'container' ? `https://jupyter.qianji.ai/?token=qj_${Date.now()}` : undefined,
       vncUrl: instanceType === 'server' ? `https://vnc.qianji.ai/?node=${Date.now()}` : undefined,
-      vscodeUrl: `https://vscode.qianji.ai/?instance=${Date.now()}`,
-      sshCommand: `ssh -p ${Math.floor(Math.random() * 500 + 22000)} root@gpu-cluster.qianji.ai`,
+      vscodeUrl: `https://vscode.qianji.ai/?instance=${instId}`,
+      sshCommand: `ssh -p ${Math.floor(Math.random() * 500 + 22000)} root@${publicIp}`,
       imageName,
       monitoring: {
         gpuUsage: [15, 30, 45, 60, 80, 85, 90, 88],
@@ -3226,11 +4014,118 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     };
     setGpuInstances(prev => [newInst, ...prev]);
 
-    // 下游联动：规格使用次数+1，镜像引用次数+1
+    // 同步生成后台实例订单记录 (computeOrders)
+    const matchedPool = computePools.find(p => p.status === '正常') || computePools[0];
+    const newOrder: ComputeOrderItem = {
+      id: orderId,
+      orderNo,
+      userId: user.id || 'U_CURRENT',
+      userName: user.name,
+      userAvatar: user.avatar,
+      userPhone: user.phone || '13800138000',
+      specName: matchedSpec?.name || gpuModel,
+      specDetail: `${vramText}显存 / ${(matchedSpec?.cpu || 16) * gpuCount}核 / ${(matchedSpec?.ram || 64) * gpuCount}GB内存`,
+      gpuModel,
+      gpuCount,
+      imageName,
+      operator: matchedPool?.operator || '中国电信天翼云',
+      poolId: matchedPool?.id || 'pool_01',
+      billingType,
+      unitPrice: totalHourlyCost,
+      unitPriceLabel: `¥${totalHourlyCost.toFixed(2)} / 小时`,
+      orderAmount: upfrontCharge,
+      currentCost: upfrontCharge,
+      totalCost: upfrontCharge,
+      pendingAmount: 0,
+      status: '运行中',
+      createTime: nowStr,
+      createdAt: nowStr,
+      payTime: nowStr,
+      startTime: nowStr,
+      instanceId: instId,
+      timeline: [
+        { time: nowStr, status: '运行中', title: '用户前台下单并拉起实例', description: `规格：${gpuModel} × ${gpuCount}卡，镜像：${imageName}`, operator: user.name }
+      ],
+      billingLogs: [
+        {
+          id: `bl_${Date.now()}`,
+          time: nowStr,
+          type: billingType.includes('按量') ? '按量扣费' : '包周期抵扣',
+          amount: upfrontCharge,
+          balanceAfter: nextBal,
+          note: `${billingType} 首期扣费`
+        }
+      ]
+    };
+    setComputeOrders(prev => [newOrder, ...prev]);
+
+    // 同步生成后台运行实例监控记录 (computeRunningInstances)
+    const newRunningInst: ComputeRunningInstanceItem = {
+      id: instId,
+      instanceId: instId,
+      orderId,
+      userId: user.id || 'U_CURRENT',
+      userName: user.name,
+      userAvatar: user.avatar,
+      userPhone: user.phone || '13800138000',
+      specName: matchedSpec?.name || gpuModel,
+      gpuSpec: `${gpuModel} × ${gpuCount}`,
+      gpuModel,
+      gpuCount,
+      cpuCores: (matchedSpec?.cpu || 16) * gpuCount,
+      ramGb: (matchedSpec?.ram || 64) * gpuCount,
+      diskGb: (matchedSpec?.disk || 300) * gpuCount,
+      imageName,
+      operator: matchedPool?.operator || '中国电信天翼云',
+      poolId: matchedPool?.id || 'pool_01',
+      hostNode: 'node-gpu-prod-01',
+      ipAddress: newInst.ipAddress || '10.240.18.12',
+      publicIp,
+      createdAt: nowStr,
+      startTime: nowStr,
+      runningHours: '0.1h',
+      runningDuration: '刚刚启动',
+      gpuUsage: 24,
+      gpuUtil: 24,
+      vramUsage: 32,
+      vramUsed: '7.6GB',
+      vramTotal: vramText,
+      ramUsage: 28,
+      ramUsed: '18.0GB',
+      cpuUtil: 19,
+      diskUsage: 12,
+      temp: 48,
+      power: '135W / 450W',
+      health: '良好',
+      gpuUsageHistory: [12, 24],
+      vramUsageHistory: [20, 32],
+      metricHistory: [{ time: nowStr.slice(11, 16), gpu: 24, vram: 32, cpu: 19, ram: 28, temp: 48, power: 135 }],
+      sshCommand: newInst.sshCommand || `ssh root@${publicIp}`,
+      jupyterUrl: newInst.jupyterUrl || `http://${publicIp}:8888`,
+      status: '运行中',
+      logs: [{ time: nowStr.slice(11), level: 'INFO', message: `Instance ${instId} booted from frontend Compute Workshop.`, source: 'Scheduler' }]
+    };
+    setComputeRunningInstances(prev => [newRunningInst, ...prev]);
+
+    // 写入钱包流水
+    recordAccountTransaction({
+      type: '消费',
+      category: 'expense',
+      detail: `算力租赁-${gpuModel}×${gpuCount} (${billingType})`,
+      amountText: `-¥${upfrontCharge.toFixed(2)}`,
+      balanceChangeText: `¥${prevBal.toFixed(2)}→¥${nextBal.toFixed(2)}`,
+      status: '成功',
+      scene: '算力租赁',
+      productName: `${gpuModel} × ${gpuCount}卡`,
+      remark: `实例 ${newInst.name}`
+    });
+
+    // 下游联动：规格使用次数+1、库存扣减，镜像引用次数+1
     setComputeSpecs(prev => prev.map(s => {
       if (s.gpuModel === gpuModel || s.name.includes(gpuModel) || gpuModel.includes(s.name)) {
         return {
           ...s,
+          stock: Math.max(0, (s.stock ?? 10) - gpuCount),
           totalUsedCount: (s.totalUsedCount ?? 0) + 1,
           recent7DaysCount: (s.recent7DaysCount ?? 0) + 1
         };
@@ -3248,23 +4143,49 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       return img;
     }));
 
-    showToast(` ${instanceType === 'server' ? '云服务器' : '容器'}实例【${newInst.name}】成功发布并秒级拉起！`);
+    showToast(`${instanceType === 'server' ? '云服务器' : '容器'}实例【${newInst.name}】创建成功（已扣费 ¥${upfrontCharge.toFixed(2)}），订单与监控已同步！`);
   };
 
   const toggleGpuInstanceStatus = (id: string) => {
-    let nextStatus = '';
-    let instName = '';
-    setGpuInstances(prev => prev.map(inst => {
-      if (inst.id === id) {
-        nextStatus = inst.status === 'running' ? 'stopped' : 'running';
-        instName = inst.name;
-        return { ...inst, status: nextStatus as any };
-      }
-      return inst;
-    }));
-    if (instName) {
-      showToast(`算力实例 ${instName} 已${nextStatus === 'running' ? '启动' : '停止'}`);
-    }
+    const target = gpuInstances.find(inst => inst.id === id);
+    if (!target) return;
+    const nextStatus = target.status === 'running' ? 'stopped' : 'running';
+    const nowStr = formatNow(true);
+
+    setGpuInstances(prev => prev.map(inst => (inst.id === id ? { ...inst, status: nextStatus as any } : inst)));
+
+    // 同步后台订单与运行监控状态
+    const cnStatus = nextStatus === 'running' ? '运行中' : '已停止';
+    setComputeOrders(prev =>
+      prev.map(o =>
+        o.instanceId === id
+          ? {
+              ...o,
+              status: cnStatus,
+              stopTime: nextStatus === 'stopped' ? nowStr : o.stopTime,
+              timeline: [
+                ...(o.timeline || []),
+                { time: nowStr, status: cnStatus, title: nextStatus === 'running' ? '用户前台开机' : '用户前台停机', description: `用户在前台${nextStatus === 'running' ? '启动' : '停止'}了实例`, operator: user.name }
+              ]
+            }
+          : o
+      )
+    );
+    setComputeRunningInstances(prev =>
+      prev.map(i =>
+        i.id === id || i.instanceId === id
+          ? {
+              ...i,
+              status: cnStatus,
+              gpuUsage: nextStatus === 'running' ? 28 : 0,
+              gpuUtil: nextStatus === 'running' ? 28 : 0,
+              vramUsage: nextStatus === 'running' ? 35 : 0
+            }
+          : i
+      )
+    );
+
+    showToast(`算力实例 ${target.name} 已${nextStatus === 'running' ? '启动' : '停止'}，后台状态已同步`);
   };
 
   const updateInstanceRemark = (instId: string, remark: string) => {
@@ -3280,6 +4201,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const changeInstanceRentalDuration = (instId: string, durationType: string, autoReturn: boolean) => {
     const labelMap: Record<string, string> = { daily: '日租', weekly: '周租', monthly: '月租' };
     const label = labelMap[durationType] || durationType;
+    const nowStr = formatNow(true);
     setGpuInstances(prev => prev.map(inst => {
       if (inst.id === instId) {
         return { 
@@ -3290,42 +4212,141 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       }
       return inst;
     }));
-    showToast(`实例计费方式已成功变更为【${label}】`);
+    setComputeOrders(prev =>
+      prev.map(o =>
+        o.instanceId === instId
+          ? {
+              ...o,
+              billingType: label,
+              timeline: [
+                ...(o.timeline || []),
+                { time: nowStr, status: o.status, title: '用户前台转长租', description: `计费方式变更为【${label}】${autoReturn ? '（到期自动归还）' : ''}`, operator: user.name }
+              ]
+            }
+          : o
+      )
+    );
+    showToast(`实例计费方式已成功变更为【${label}】，订单已同步`);
   };
 
   const createImageFromInstance = (instId: string, autoShutdown: boolean, overwrite: boolean) => {
-    setGpuInstances(prev => prev.map(inst => {
-      if (inst.id === instId) {
-        return { 
-          ...inst, 
-          status: 'creating_image' 
-        };
+    const targetInst = gpuInstances.find(i => i.id === instId);
+    if (!targetInst) return;
+
+    const imgId = `myimg_${Date.now()}`;
+    const imgName = overwrite
+      ? `${targetInst.name}-snapshot`
+      : `${targetInst.name}-img-${new Date().toTimeString().slice(0, 5).replace(':', '')}`;
+    const nowStr = formatNow(false);
+
+    setGpuInstances(prev => prev.map(inst => (inst.id === instId ? { ...inst, status: 'creating_image' } : inst)));
+
+    const compressingImg: MyCustomImage = {
+      id: imgId,
+      name: imgName,
+      status: 'compressing',
+      size: '正在计算...',
+      authorName: user.name || '极客小千',
+      authorAvatar: user.avatar,
+      userId: user.id,
+      userPhone: user.phone,
+      createdAt: nowStr,
+      isPrivate: true,
+      tags: [targetInst.gpuModel, targetInst.scene || '自定义镜像'],
+      description: `由实例 ${targetInst.name} 保存的自定义环境镜像（基础镜像：${targetInst.imageName || 'PyTorch'}）`,
+      comments: [],
+      baseImage: targetInst.imageName || 'PyTorch 2.4 + CUDA 12.1',
+      lastUsedDays: 0,
+      lastUsedTime: nowStr,
+      refCount: 0
+    };
+
+    setMyCustomImages(prev => {
+      if (overwrite) {
+        const filtered = prev.filter(img => img.name !== imgName);
+        return [compressingImg, ...filtered];
       }
-      return inst;
-    }));
-    showToast('已开始保存实例为镜像，任务完成后将自动停机');
+      return [compressingImg, ...prev];
+    });
+
+    showToast(`已开始打包镜像【${imgName}】，预计数秒内完成...`);
+
+    setTimeout(() => {
+      setMyCustomImages(prev =>
+        prev.map(img => (img.id === imgId ? { ...img, status: 'ready', size: '18.6 GB' } : img))
+      );
+      const nextInstStatus = autoShutdown ? 'stopped' : 'running';
+      setGpuInstances(prev =>
+        prev.map(inst => (inst.id === instId ? { ...inst, status: nextInstStatus } : inst))
+      );
+      if (autoShutdown) {
+        setComputeOrders(prev => prev.map(o => (o.instanceId === instId ? { ...o, status: '已停止' } : o)));
+        setComputeRunningInstances(prev =>
+          prev.map(i => (i.id === instId || i.instanceId === instId ? { ...i, status: '已停止', gpuUsage: 0, gpuUtil: 0 } : i))
+        );
+      }
+      showToast(`✅ 镜像【${imgName}】已保存至“我的镜像”，实例已${autoShutdown ? '自动停机' : '恢复运行'}！`);
+    }, 1800);
   };
 
   const restartGpuInstance = (id: string) => {
-    let instName = '';
-    setGpuInstances(prev => prev.map(inst => {
-      if (inst.id === id) {
-        instName = inst.name;
-        return { ...inst, status: 'running' };
-      }
-      return inst;
-    }));
-    if (instName) {
-      showToast(`算力实例 ${instName} 已重新启动`);
-    }
+    const target = gpuInstances.find(inst => inst.id === id);
+    if (!target) return;
+    const nowStr = formatNow(true);
+    setGpuInstances(prev => prev.map(inst => (inst.id === id ? { ...inst, status: 'running' } : inst)));
+    setComputeOrders(prev => prev.map(o => (o.instanceId === id ? { ...o, status: '运行中' } : o)));
+    setComputeRunningInstances(prev =>
+      prev.map(i =>
+        i.id === id || i.instanceId === id
+          ? {
+              ...i,
+              status: '运行中',
+              logs: [...(i.logs || []), { time: nowStr.slice(11), level: 'INFO' as const, message: 'User restarted instance from frontend.', source: 'Frontend' }]
+            }
+          : i
+      )
+    );
+    showToast(`算力实例 ${target.name} 已重新启动`);
   };
 
   const deleteGpuInstance = (id: string) => {
+    const target = gpuInstances.find(inst => inst.id === id);
+    const nowStr = formatNow(true);
     setGpuInstances(prev => prev.filter(inst => inst.id !== id));
-    showToast('已成功释放销毁算力实例');
+
+    // 归还规格库存并同步后台订单/监控
+    if (target) {
+      setComputeSpecs(prev =>
+        prev.map(s =>
+          s.gpuModel === target.gpuModel || s.name.includes(target.gpuModel)
+            ? { ...s, stock: (s.stock ?? 0) + (target.gpuCount || 1) }
+            : s
+        )
+      );
+    }
+    setComputeRunningInstances(prev => prev.filter(i => i.id !== id && i.instanceId !== id));
+    setComputeOrders(prev =>
+      prev.map(o =>
+        o.instanceId === id
+          ? {
+              ...o,
+              status: '已释放',
+              releaseTime: nowStr,
+              pendingAmount: 0,
+              timeline: [
+                ...(o.timeline || []),
+                { time: nowStr, status: '已释放', title: '用户前台释放实例', description: '用户主动退还销毁实例，硬件资源已回收', operator: user.name }
+              ]
+            }
+          : o
+      )
+    );
+
+    showToast('已成功释放销毁算力实例，订单与资源池库存已同步回收');
   };
 
   const createPost = (content: string, board: FeedPost['board'], images?: string[], title?: string, tags?: string[]) => {
+    const needAudit = systemConfig.requirePostAudit;
     const newPost: FeedPost = {
       id: `pst_${Date.now()}`,
       title,
@@ -3340,13 +4361,19 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       commentsCount: 0,
       sharesCount: 0,
       viewsCount: 1,
+      favoritesCount: 0,
       time: '刚刚',
       createdAtTimestamp: Date.now(),
       isLiked: false,
-      status: '已通过'
+      isCollected: false,
+      status: needAudit ? '待审核' : '已通过'
     };
     setPosts(prev => [newPost, ...prev]);
-    showToast('社区动态发表成功！');
+    showToast(
+      needAudit
+        ? '帖子已提交，正在等待管理员审核（可在工作台「我的社区」查看审核进度）'
+        : '社区动态发表成功！'
+    );
   };
 
   const likePost = (postId: string) => {
@@ -3363,15 +4390,129 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }));
   };
 
+  const toggleCollectPost = (postId: string) => {
+    const already = collectedPostIds.includes(postId);
+    setCollectedPostIds(prev => (already ? prev.filter(id => id !== postId) : [...prev, postId]));
+    setPosts(prev =>
+      prev.map(p =>
+        p.id === postId
+          ? {
+              ...p,
+              isCollected: !already,
+              favoritesCount: !already ? (p.favoritesCount || 0) + 1 : Math.max(0, (p.favoritesCount || 0) - 1)
+            }
+          : p
+      )
+    );
+    showToast(already ? '已取消收藏该帖子' : '已加入我的收藏');
+  };
+
+  const addCommunityComment = (postId: string, content: string): boolean => {
+    const trimmed = content.trim();
+    const validation = validateTextOnlyComment(trimmed);
+    if (!validation.valid) {
+      showToast(validation.message || '评论内容不合法');
+      return false;
+    }
+    const post = posts.find(p => p.id === postId);
+    if (!post) return false;
+    if (post.status === '已锁定') {
+      showToast('该帖子已被管理员锁定，禁止发表新评论');
+      return false;
+    }
+    const newComment: GlobalCommunityComment = {
+      id: `cmt_${Date.now()}`,
+      content: trimmed,
+      author: user.name,
+      authorAvatar: user.avatar,
+      authorTag: user.identityTag || '开发者',
+      postId,
+      postTitle: post.title || post.content.slice(0, 36),
+      board: post.board,
+      likesCount: 0,
+      time: formatNow(false),
+      status: '正常',
+      replies: []
+    };
+    setCommunityComments(prev => [newComment, ...prev]);
+    setPosts(prev =>
+      prev.map(p => (p.id === postId ? { ...p, commentsCount: (p.commentsCount || 0) + 1 } : p))
+    );
+    showToast('评论发表成功！');
+    return true;
+  };
+
+  const addCommunityReply = (commentId: string, content: string, replyToUser?: string): boolean => {
+    const trimmed = content.trim();
+    const validation = validateTextOnlyComment(trimmed);
+    if (!validation.valid) {
+      showToast(validation.message || '回复内容不合法');
+      return false;
+    }
+    const targetCmt = communityComments.find(c => c.id === commentId);
+    if (!targetCmt) return false;
+    const post = posts.find(p => p.id === targetCmt.postId);
+    if (post?.status === '已锁定') {
+      showToast('该帖子已被管理员锁定，禁止发表新回复');
+      return false;
+    }
+    const newReply = {
+      id: `rep_${Date.now()}`,
+      author: user.name,
+      authorAvatar: user.avatar,
+      authorTag: user.identityTag || '开发者',
+      content: trimmed,
+      time: formatNow(false),
+      replyToUser: replyToUser || targetCmt.author,
+      likesCount: 0
+    };
+    setCommunityComments(prev =>
+      prev.map(c => (c.id === commentId ? { ...c, replies: [...(c.replies || []), newReply] } : c))
+    );
+    setPosts(prev =>
+      prev.map(p => (p.id === targetCmt.postId ? { ...p, commentsCount: (p.commentsCount || 0) + 1 } : p))
+    );
+    showToast('回复发表成功！');
+    return true;
+  };
+
+  const deleteCommunityComment = (commentId: string) => {
+    const target = communityComments.find(c => c.id === commentId);
+    setCommunityComments(prev => prev.filter(c => c.id !== commentId));
+    if (target) {
+      const removedTotal = 1 + (target.replies?.length || 0);
+      setPosts(prev =>
+        prev.map(p =>
+          p.id === target.postId
+            ? { ...p, commentsCount: Math.max(0, (p.commentsCount || 0) - removedTotal) }
+            : p
+        )
+      );
+      addAuditLog('社区评论', '删除评论', `${target.author}: ${target.content.slice(0, 20)}`);
+    }
+    showToast('评论已删除，前后台统计已同步更新');
+  };
+
+  const toggleCommunityCommentStatus = (commentId: string) => {
+    setCommunityComments(prev =>
+      prev.map(c => {
+        if (c.id === commentId) {
+          const next = c.status === '已屏蔽' ? '正常' : '已屏蔽';
+          showToast(next === '已屏蔽' ? '已屏蔽该评论，前台将不再展示' : '已恢复显示该评论');
+          return { ...c, status: next };
+        }
+        return c;
+      })
+    );
+  };
+
   // 防刷记录查看数
   const recordPostView = (postId: string) => {
     const userKey = `${user.id || user.name || 'current_user'}_${postId}`;
     if (viewedPostKeys[userKey]) {
-      // 已经查看过，防刷机制生效，不再增加查看数
       return;
     }
 
-    // 初次查看，标记已查看，并仅自增1次
     setViewedPostKeys(prev => {
       const next = { ...prev, [userKey]: true };
       try {
@@ -3412,7 +4553,18 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const updateCommunityBoard = (id: string, updates: Partial<CommunityBoardItem>) => {
-    setCommunityBoards(prev => prev.map(b => (b.id === id ? { ...b, ...updates } : b)));
+    const existing = communityBoards.find(b => b.id === id);
+    const oldName = existing?.name;
+    const newName = updates.name?.trim();
+
+    setCommunityBoards(prev => prev.map(b => (b.id === id ? { ...b, ...updates, name: newName || b.name } : b)));
+
+    // 板块改名时级联同步所有帖子与评论的 board 字段
+    if (oldName && newName && oldName !== newName) {
+      setPosts(prev => prev.map(p => (p.board === oldName ? { ...p, board: newName } : p)));
+      setCommunityComments(prev => prev.map(c => (c.board === oldName ? { ...c, board: newName } : c)));
+      addAuditLog('社区板块', '板块重命名并级联同步帖子', `${oldName} → ${newName}`);
+    }
     showToast('板块信息已成功更新');
   };
 
@@ -3451,6 +4603,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const deletePost = (id: string) => {
     setPosts(prev => prev.filter(p => p.id !== id));
+    setCommunityComments(prev => prev.filter(c => c.postId !== id));
     showToast('已彻底删除该帖子');
   };
 
@@ -3489,7 +4642,20 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       // 帖子加精后奖励发帖人10积分，没有次数上限
       const isCurrentUser = post?.author === user.name || post?.author === 'zj';
       if (isCurrentUser) {
+        const prevPts = user.points;
+        const nextPts = prevPts + 10;
         setUser(prev => ({ ...prev, points: prev.points + 10 }));
+        recordAccountTransaction({
+          type: '积分获取',
+          category: 'points_earn',
+          detail: `帖子加精奖励-${post?.title || '社区文章'}`,
+          amountText: '+10分',
+          balanceChangeText: `${prevPts.toLocaleString()}→${nextPts.toLocaleString()}分`,
+          status: '成功',
+          source: '精华帖奖励',
+          pointsAmountNum: 10,
+          remark: post?.title || '社区文章'
+        });
         setNotifications(prev => [
           {
             id: `n_essential_${Date.now()}`,
@@ -3548,11 +4714,17 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       openInviteModal,
       user,
       setUser,
+      updateUserProfile,
       checkInToday,
       hasCheckedInToday,
       pointRecords,
+      accountTransactions,
+      recordAccountTransaction,
       onboardingTasks,
       completeOnboardingTask,
+      confirmDialog,
+      requestConfirm,
+      closeConfirmDialog,
       notifications,
       unreadCount,
       markAllNotificationsRead,
@@ -3574,6 +4746,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       // 充值中心
       rechargeModalOpen,
       setRechargeModalOpen,
+      rechargeDefaultAmount,
+      setRechargeDefaultAmount,
       openRechargeModal,
       // 我租用的实例与我的镜像
       myCustomImages,
@@ -3621,9 +4795,22 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       toggleCompareModel,
       clearCompareModels,
       competitions,
+      setCompetitions,
       selectedCompetitionId,
       setSelectedCompetitionId,
       openCompetitionDetail,
+      followedCompetitionIds,
+      toggleFollowCompetition,
+      aigcRaceWorks,
+      setAigcRaceWorks,
+      addAigcRaceWork,
+      updateAigcRaceWork,
+      deleteAigcRaceWork,
+      auditAigcRaceWork,
+      systemConfig,
+      setSystemConfig,
+      auditLogs,
+      addAuditLog,
       createAgentModalOpen,
       setCreateAgentModalOpen,
       publishTaskModalOpen,
@@ -3683,6 +4870,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       toggleEssentialPost,
       recordPostView,
       hasUserViewedPost,
+      collectedPostIds,
+      toggleCollectPost,
+      communityComments,
+      setCommunityComments,
+      addCommunityComment,
+      addCommunityReply,
+      deleteCommunityComment,
+      toggleCommunityCommentStatus,
       toast,
       showToast,
       // 算力工坊后台管理
@@ -3763,6 +4958,18 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       setTrainingSystems,
       trainingCourses,
       setTrainingCourses,
+      trainingClasses,
+      setTrainingClasses,
+      trainingClassEnrollments,
+      setTrainingClassEnrollments,
+      enrolledTrainingClassIds,
+      savedEnrollmentProfile,
+      enrollTrainingClass,
+      stopTrainingClassRegistration,
+      softDeleteTrainingClasses,
+      pendingTrainingClassId,
+      setPendingTrainingClassId,
+      openTrainingClassDetail,
       // 首页第二栏配置前后台同步数据
       homeFeaturedCompetitionIds,
       setHomeFeaturedCompetitionIds,

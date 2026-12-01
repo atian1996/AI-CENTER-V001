@@ -1259,7 +1259,8 @@ export type AdminMenuKey =
   | 'community_post'       // 社区管理 - 帖子管理
   | 'community_comment'    // 社区管理 - 评论管理
   | 'community_stats'      // 社区管理 - 数据统计
-  | 'training_admin';      // 课程培训管理
+  | 'training_admin'       // 课程培训 - 课程管理
+  | 'training_class_admin'; // 课程培训 - 班次管理
 
 export interface AgentOrderItem {
   id: string; // 订单号 (系统生成)
@@ -1831,6 +1832,120 @@ export interface CertificationItem {
   createdAt?: string;
 }
 
+// 课程培训 - 培训班次类型定义
+export type TrainingClassMode = '线上' | '线下';
+/** 后台 4 状态：未开始 / 报名中 / 已停止 / 已结束 */
+export type TrainingClassAdminStatus = '未开始' | '报名中' | '已停止' | '已结束';
+/** 前台 3 状态：未开始 / 报名中 / 已结束（后台已停止与已结束在前台统一归类为已结束） */
+export type TrainingClassFrontendStatus = '未开始' | '报名中' | '已结束';
+export type TrainingClassRegistrationStatus = TrainingClassAdminStatus;
+
+export type TrainingClassIdentity =
+  | '学生'
+  | '企业员工'
+  | '高校教师'
+  | '个人开发者'
+  | '其他';
+
+export type TrainingClassEducation =
+  | '专科'
+  | '本科'
+  | '硕士'
+  | '博士及以上'
+  | '其他';
+
+export interface TrainingClassEnrollmentProfile {
+  /** 真实姓名（必填） */
+  realName: string;
+  /** 常用邮箱（必填） */
+  email: string;
+  /** 个人身份（必填） */
+  identity: TrainingClassIdentity;
+  /** 所在学校/单位（选填） */
+  organization?: string;
+  /** 学历（选填） */
+  education?: TrainingClassEducation | '';
+  /** 专业/岗位（选填） */
+  majorOrRole?: string;
+  /** 报名诉求（多选，选填） */
+  goals: string[];
+}
+
+export interface TrainingClassEnrollmentRecord {
+  id: string;
+  classId: string;
+  /** 平台昵称 */
+  username: string;
+  /** 真实姓名 */
+  realName: string;
+  /** 11 位手机号（后台列表默认脱敏，点击小眼睛查看明文） */
+  phone: string;
+  /** 常用邮箱 */
+  email: string;
+  /** 个人身份 */
+  identity: TrainingClassIdentity;
+  /** 所在学校/单位 */
+  organization?: string;
+  /** 学历 */
+  education?: TrainingClassEducation | '';
+  /** 专业/岗位 */
+  majorOrRole?: string;
+  /** 报名诉求（多选） */
+  goals?: string[];
+  /** 报名时间 (YYYY-MM-DD HH:mm) */
+  enrolledAt: string;
+}
+
+export interface TrainingClassItem {
+  id: string;
+  /** 班次名称（限制 50 字以内） */
+  name: string;
+  /** 培训方式：线上 / 线下 */
+  mode: TrainingClassMode;
+  /** 培训地点 - 省份（仅线下必填，线上为空） */
+  province?: string;
+  /** 培训地点 - 城市（如：杭州市；仅线下必填，线上为空） */
+  city: string;
+  /** 详细授课地址或线上接入说明 */
+  venueDetail?: string;
+  /** 报名开始时间 (YYYY-MM-DD HH:mm:ss) */
+  registrationStart: string;
+  /** 报名截止时间 (YYYY-MM-DD HH:mm:ss) */
+  registrationEnd: string;
+  /** 培训开始时间 (YYYY-MM-DD HH:mm:ss) */
+  trainingStart: string;
+  /** 培训结束时间 (YYYY-MM-DD HH:mm:ss) */
+  trainingEnd: string;
+  /** 报名状态（结合时间自动流转或强停覆盖） */
+  registrationStatus: TrainingClassAdminStatus;
+  /** 管理员强制停止报名标记（置为 true 后状态锁定为“已停止”） */
+  isForceStopped?: boolean;
+  /** 逻辑删除标记（避免物理删除导致财务数据不一致） */
+  isDeleted?: boolean;
+  /** 班次总名额（正整数 >= 1） */
+  capacity: number;
+  /** 已报名人数 */
+  enrolled: number;
+  /** 费用数值（元，>= 0，保留两位小数） */
+  price: number;
+  /** 费用展示文案，如 "¥ 2,999.00" */
+  priceDisplay: string;
+  /** 费用说明（非必填，限制 80 字以内） */
+  feeDescription: string;
+  /** 从课程库导入的课程 ID 列表（支持排序） */
+  courseIds: string[];
+  /** 考试内容（Markdown，非必填） */
+  examContentMarkdown: string;
+  /** 报名事宜（Markdown，非必填） */
+  registrationInfoMarkdown: string;
+  /** 其他信息（Markdown，非必填） */
+  otherInfoMarkdown: string;
+  /** 展示状态：public=公开，hidden=隐藏 */
+  status?: 'public' | 'hidden';
+  /** 创建时间 (YYYY-MM-DD HH:mm:ss) */
+  createdAt?: string;
+}
+
 // 首页第二栏：近期开班计划配置项
 export type HomeUpcomingClassMode = '线上同步' | '线下实训';
 
@@ -1850,6 +1965,77 @@ export interface HomeUpcomingClassItem {
   remainingSeats: number;
 }
 
+// 统一确认弹窗配置
+export interface ConfirmDialogOptions {
+  title: string;
+  message: string;
+  confirmText?: string;
+  cancelText?: string;
+  variant?: 'default' | 'warning' | 'danger';
+  hideCancel?: boolean;
+  onConfirm?: () => void;
+  onCancel?: () => void;
+}
 
+// AIGC 生成赛参赛作品数据结构（前后台及独立新窗口同步）
+export type AigcWorkReviewStatus = '通过' | '待审核' | '不通过';
 
+export interface AigcRaceWorkItem {
+  id: string;
+  competitionId?: string;
+  theme: string;
+  title: string;
+  summary: string;
+  submitTime: string;
+  status: AigcWorkReviewStatus;
+  reviewComment: string;
+  author: string;
+  duration: string;
+  views: number;
+  votes: number;
+  reviewScore: number;
+  aiTools: string;
+  creativeNote: string;
+  coverImage: string;
+  videoUrl?: string;
+}
 
+// 社区评论回复与管理扩展
+export interface CommunityCommentReplyItem {
+  id: string;
+  author: string;
+  authorAvatar?: string;
+  authorTag?: string;
+  content: string;
+  time: string;
+  replyToUser?: string;
+  likesCount: number;
+}
+
+export interface GlobalCommunityComment extends CommunityCommentItem {
+  status?: '正常' | '已屏蔽';
+  replies?: CommunityCommentReplyItem[];
+}
+
+// 系统配置与审计日志（系统管理后台）
+export interface PlatformSystemConfig {
+  platformAnnouncement: string;
+  announcementEnabled: boolean;
+  requirePostAudit: boolean;
+  requireTaskAudit: boolean;
+  requireAssetAudit: boolean;
+  allowPublicRegistration: boolean;
+  newUserBonusAmount: number;
+  maintenanceMode: boolean;
+}
+
+export interface SystemAuditLogItem {
+  id: string;
+  time: string;
+  operator: string;
+  module: string;
+  action: string;
+  target: string;
+  result: '成功' | '失败' | '告警';
+  ip: string;
+}

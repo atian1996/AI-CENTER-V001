@@ -51,7 +51,8 @@ export const getCompetitionLinkByType = (typeOrName: string): string => {
 };
 
 export const CompetitionDetailView: React.FC<CompetitionDetailViewProps> = ({ competition, onBack }) => {
-  const { showToast } = useApp();
+  const { showToast, followedCompetitionIds, toggleFollowCompetition } = useApp();
+  const isFollowed = followedCompetitionIds.includes(competition.id);
 
   // TAB 状态：'intro' 代表固定赛事介绍；其他值为 track.id
   const [activeTabId, setActiveTabId] = useState<string>('intro');
@@ -125,10 +126,15 @@ export const CompetitionDetailView: React.FC<CompetitionDetailViewProps> = ({ co
   };
 
   const handleEnterMatch = (track: MatchTrackItem) => {
-    const targetUrl = isAigcTrack(track)
+    const isAigc = isAigcTrack(track);
+    const targetUrl = isAigc
       ? buildAigcRaceUrl(track)
       : track.targetUrl || getCompetitionLinkByType(track.typeTag || track.name);
-    showToast(`正在新窗口进入【${track.name}】比赛详情页...`);
+    showToast(
+      isAigc
+        ? `正在新窗口进入【${track.name}】比赛详情页...`
+        : `正在为您打开外部赛场【${track.name}】（非 AIGC 赛道需在独立评测环境中访问）...`
+    );
     window.open(targetUrl, '_blank', 'noopener,noreferrer');
   };
 
@@ -193,18 +199,32 @@ export const CompetitionDetailView: React.FC<CompetitionDetailViewProps> = ({ co
 
         <div className="flex items-center gap-2">
           <button
-            onClick={() => showToast('赛事链接已复制到剪贴板，快分享给队友吧！')}
+            onClick={() => {
+              const shareUrl = window.location.href;
+              if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+                navigator.clipboard
+                  .writeText(shareUrl)
+                  .then(() => showToast('赛事链接已复制到剪贴板，快分享给队友吧！'))
+                  .catch(() => showToast('赛事链接已生成，请从浏览器地址栏复制分享！'));
+              } else {
+                showToast('赛事链接已生成，请从浏览器地址栏复制分享！');
+              }
+            }}
             className="px-3.5 py-2 rounded-xl bg-white border border-slate-200 hover:border-slate-300 text-slate-600 text-xs font-bold flex items-center gap-1.5 shadow-2xs hover:bg-slate-50 transition cursor-pointer"
           >
             <Share2 className="w-3.5 h-3.5" />
             <span>分享赛事</span>
           </button>
           <button
-            onClick={() => showToast('已收藏该赛事，将在开赛/评测关键节点提醒您！')}
-            className="px-3.5 py-2 rounded-xl bg-indigo-50 border border-indigo-200 text-indigo-600 text-xs font-bold flex items-center gap-1.5 shadow-2xs hover:bg-indigo-100 transition cursor-pointer"
+            onClick={() => toggleFollowCompetition(competition.id)}
+            className={`px-3.5 py-2 rounded-xl border text-xs font-bold flex items-center gap-1.5 shadow-2xs transition cursor-pointer ${
+              isFollowed
+                ? 'bg-[#1A1A1A] border-[#1A1A1A] text-white hover:bg-[#333333]'
+                : 'bg-indigo-50 border-indigo-200 text-indigo-600 hover:bg-indigo-100'
+            }`}
           >
-            <Bookmark className="w-3.5 h-3.5" />
-            <span>关注赛事</span>
+            <Bookmark className={`w-3.5 h-3.5 ${isFollowed ? 'fill-white' : ''}`} />
+            <span>{isFollowed ? '已关注赛事' : '关注赛事'}</span>
           </button>
         </div>
       </div>

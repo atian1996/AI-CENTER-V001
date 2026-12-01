@@ -85,7 +85,22 @@ export const AdminTaskEditModal: React.FC<AdminTaskEditModalProps> = ({
   readOnly = false,
   mode
 }) => {
-  const { adminUpdateTask, showToast, agents, models, datasets, skills } = useApp();
+  const { adminUpdateTask, showToast, agents, models, datasets, skills, computeSpecs, computeImages } = useApp();
+
+  const dynamicSpecOptions = Array.from(
+    new Set([
+      ...(computeSpecs || []).filter(s => s.status !== '下架').map(s => `${s.gpuModel} / ${s.vram} (${s.name})`),
+      ...ENV_SPEC_OPTIONS,
+      ...(task?.recommendedResources?.environment?.spec ? [task.recommendedResources.environment.spec] : [])
+    ])
+  );
+  const dynamicImageOptions = Array.from(
+    new Set([
+      ...(computeImages || []).filter(img => img.status === '已启用' || img.status === '上架').map(img => img.name),
+      ...ENV_IMAGE_OPTIONS,
+      ...(task?.recommendedResources?.environment?.image ? [task.recommendedResources.environment.image] : [])
+    ])
+  );
 
   // 1. 任务基础信息
   const [title, setTitle] = useState('');
@@ -257,6 +272,20 @@ export const AdminTaskEditModal: React.FC<AdminTaskEditModalProps> = ({
     }
     if (cashReward <= 0 && pointsReward <= 0) {
       setErrorMsg('现金和积分至少有一项必须大于0');
+      return;
+    }
+    const parsedStart = startTime.trim() ? new Date(startTime.trim().replace(/-/g, '/')).getTime() : NaN;
+    const parsedEnd = endTime.trim() ? new Date(endTime.trim().replace(/-/g, '/')).getTime() : NaN;
+    if (startTime.trim() && Number.isNaN(parsedStart)) {
+      setErrorMsg('开始时间格式无效，请使用 YYYY-MM-DD HH:mm:ss');
+      return;
+    }
+    if (endTime.trim() && Number.isNaN(parsedEnd)) {
+      setErrorMsg('截止时间格式无效，请使用 YYYY-MM-DD HH:mm:ss');
+      return;
+    }
+    if (!Number.isNaN(parsedStart) && !Number.isNaN(parsedEnd) && parsedEnd <= parsedStart) {
+      setErrorMsg('任务截止时间必须晚于开始时间');
       return;
     }
 
@@ -919,7 +948,7 @@ export const AdminTaskEditModal: React.FC<AdminTaskEditModalProps> = ({
                           : 'bg-slate-950 border border-slate-700 text-white focus:border-indigo-500 cursor-pointer'
                       }`}
                     >
-                      {ENV_SPEC_OPTIONS.map(opt => (
+                      {dynamicSpecOptions.map(opt => (
                         <option key={opt} value={opt} className="bg-slate-900 text-white">{opt}</option>
                       ))}
                     </select>
@@ -937,7 +966,7 @@ export const AdminTaskEditModal: React.FC<AdminTaskEditModalProps> = ({
                           : 'bg-slate-950 border border-slate-700 text-white focus:border-indigo-500 cursor-pointer'
                       }`}
                     >
-                      {ENV_IMAGE_OPTIONS.map(opt => (
+                      {dynamicImageOptions.map(opt => (
                         <option key={opt} value={opt} className="bg-slate-900 text-white">{opt}</option>
                       ))}
                     </select>

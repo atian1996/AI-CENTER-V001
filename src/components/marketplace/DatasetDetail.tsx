@@ -43,7 +43,7 @@ interface DatasetDetailProps {
 
 export const DatasetDetail: React.FC<DatasetDetailProps> = ({ dataset, onBack, fromTitle }) => {
   const effectiveFromTitle = fromTitle || '数据集广场';
-  const { showToast, downloadDataset, user } = useApp();
+  const { showToast, downloadDataset, user, requestConfirm } = useApp();
 
   // Active Tab: overview | files | comments
   const [activeTab, setActiveTab] = useState<'overview' | 'files' | 'comments'>('overview');
@@ -284,26 +284,38 @@ export const DatasetDetail: React.FC<DatasetDetailProps> = ({ dataset, onBack, f
 
   // 删除一级评论：连带所有二级回复移除
   const handleDeleteComment = (commentId: string) => {
-    if (window.confirm('确定要删除该讨论吗？其名下的所有二级回复也将一并移除。')) {
-      setCommentsList(prev => prev.filter(c => c.id !== commentId));
-      showToast('讨论及名下回复已成功删除');
-    }
+    requestConfirm({
+      title: '删除讨论',
+      message: '确定要删除该讨论吗？其名下的所有二级回复也将一并移除。',
+      confirmText: '确认删除',
+      variant: 'danger',
+      onConfirm: () => {
+        setCommentsList(prev => prev.filter(c => c.id !== commentId));
+        showToast('讨论及名下回复已成功删除');
+      }
+    });
   };
 
   // 删除二级回复
   const handleDeleteReply = (commentId: string, replyId: string) => {
-    if (window.confirm('确定要删除该条二级回复吗？')) {
-      setCommentsList(prev => prev.map(c => {
-        if (c.id === commentId) {
-          return {
-            ...c,
-            replies: (c.replies || []).filter(r => r.id !== replyId)
-          };
-        }
-        return c;
-      }));
-      showToast('二级回复已删除');
-    }
+    requestConfirm({
+      title: '删除二级回复',
+      message: '确定要删除该条二级回复吗？',
+      confirmText: '确认删除',
+      variant: 'danger',
+      onConfirm: () => {
+        setCommentsList(prev => prev.map(c => {
+          if (c.id === commentId) {
+            return {
+              ...c,
+              replies: (c.replies || []).filter(r => r.id !== replyId)
+            };
+          }
+          return c;
+        }));
+        showToast('二级回复已删除');
+      }
+    });
   };
 
   // Filter sample rows by tableSearchQuery

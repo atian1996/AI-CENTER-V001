@@ -153,8 +153,11 @@ export const SkillMarket: React.FC = () => {
     );
   };
 
+  // Strictly display only published skills in the marketplace
+  const publicSkills = skills.filter(item => !item.status || item.status === '已上架');
+
   // Filtered skills
-  const filteredSkills = skills.filter(item => {
+  const filteredSkills = publicSkills.filter(item => {
     // 1. Search Query
     if (searchQuery.trim()) {
       const q = searchQuery.toLowerCase();
@@ -253,8 +256,8 @@ export const SkillMarket: React.FC = () => {
             {categories.map(cat => {
               const isActive = selectedCategory === cat;
               const count = cat === '所有场景分类'
-                ? skills.length
-                : skills.filter(s => s.category === cat).length;
+                ? publicSkills.length
+                : publicSkills.filter(s => s.category === cat).length;
 
               return (
                 <button

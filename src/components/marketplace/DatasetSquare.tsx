@@ -77,8 +77,8 @@ export const DatasetSquare: React.FC = () => {
     (selectedFormat !== 'all' ? 1 : 0) +
     (searchQuery.trim() ? 1 : 0);
 
-  // Filtering Logic - only published datasets in square
-  const publishedDatasets = datasets.filter(ds => ds.status !== '已下架' && ds.status !== '草稿');
+  // Filtering Logic - only strictly published datasets in square
+  const publishedDatasets = datasets.filter(ds => !ds.status || ds.status === '已上架');
 
   const filteredDatasets = publishedDatasets.filter(ds => {
     // Search query

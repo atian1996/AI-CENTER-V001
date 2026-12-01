@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { ComputeOrderItem } from '../../../../types';
+import { useApp } from '../../../../context/AppContext';
 import { X, DollarSign, AlertCircle, CheckCircle2 } from 'lucide-react';
 
 interface OrderRefundModalProps {
@@ -13,6 +14,7 @@ export const OrderRefundModal: React.FC<OrderRefundModalProps> = ({
   onClose,
   onConfirmRefund
 }) => {
+  const { showToast } = useApp();
   if (!order) return null;
 
   const maxRefundable = Math.max(0, (order.orderAmount ?? order.totalCost ?? 0) - (order.refundAmount ?? 0));
@@ -23,11 +25,11 @@ export const OrderRefundModal: React.FC<OrderRefundModalProps> = ({
     e.preventDefault();
     const numAmount = parseFloat(amount);
     if (isNaN(numAmount) || numAmount <= 0) {
-      alert('请输入有效的退款金额');
+      showToast('请输入有效的退款金额');
       return;
     }
     if (numAmount > maxRefundable) {
-      alert(`退款金额不能超过最大可退金额 ¥${maxRefundable.toFixed(2)}`);
+      showToast(`退款金额不能超过最大可退金额 ¥${maxRefundable.toFixed(2)}`);
       return;
     }
     onConfirmRefund(order.id, numAmount, reason);

@@ -122,6 +122,7 @@ const ImageUploadField: React.FC<{
   onChange: (url: string) => void;
   label: string;
 }> = ({ value, onChange, label }) => {
+  const { showToast } = useApp();
   const [isDragging, setIsDragging] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -129,7 +130,7 @@ const ImageUploadField: React.FC<{
     const file = e.target.files?.[0];
     if (file) {
       if (file.size > 3 * 1024 * 1024) {
-        alert('图片大小不能超过 3MB');
+        showToast('图片大小不能超过 3MB');
         return;
       }
       const reader = new FileReader();
@@ -148,7 +149,7 @@ const ImageUploadField: React.FC<{
     const file = e.dataTransfer.files?.[0];
     if (file && file.type.startsWith('image/')) {
       if (file.size > 3 * 1024 * 1024) {
-        alert('图片大小不能超过 3MB');
+        showToast('图片大小不能超过 3MB');
         return;
       }
       const reader = new FileReader();
@@ -769,7 +770,7 @@ interface ListProps {
 }
 
 const AgentListAdminView: React.FC<ListProps> = ({ techForms, appScenarios, industries }) => {
-  const { agents, setAgents, models, showToast } = useApp();
+  const { agents, setAgents, models, showToast, requestConfirm } = useApp();
 
   // Selected agent for edit, or true for creating new agent
   const [isEditing, setIsEditing] = useState<boolean>(false);
@@ -967,10 +968,16 @@ const AgentListAdminView: React.FC<ListProps> = ({ techForms, appScenarios, indu
 
   // Delete Agent
   const handleDeleteAgent = (id: string, name: string) => {
-    if (confirm(`您确定要删除 Agent【${name}】吗？此操作不可撤销。`)) {
-      setAgents(prev => prev.filter(a => a.id !== id));
-      showToast(`🗑️ Agent【${name}】已成功从平台移除！`);
-    }
+    requestConfirm({
+      title: '确认删除 Agent？',
+      message: `您确定要删除 Agent【${name}】吗？此操作不可撤销。`,
+      confirmText: '确认删除',
+      variant: 'danger',
+      onConfirm: () => {
+        setAgents(prev => prev.filter(a => a.id !== id));
+        showToast(`Agent【${name}】已成功从平台移除！`);
+      }
+    });
   };
 
   // View Details (Mock trigger detail modal in AppContext)

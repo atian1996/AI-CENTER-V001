@@ -506,7 +506,7 @@ const DatasetAuditAdminView: React.FC = () => {
 // ============================================================================
 
 const DatasetListAdminView: React.FC = () => {
-  const { datasets, addDataset, updateDataset, deleteDataset, toggleDatasetStatus, datasetTagDimensions, showToast } = useApp();
+  const { datasets, addDataset, updateDataset, deleteDataset, toggleDatasetStatus, datasetTagDimensions, showToast, requestConfirm } = useApp();
 
   // Search & Filter State
   const [searchTerm, setSearchTerm] = useState('');
@@ -614,10 +614,16 @@ const DatasetListAdminView: React.FC = () => {
 
   const handleBatchDelete = () => {
     if (selectedDatasetIds.length === 0) return;
-    if (window.confirm(`确定要批量删除选中的 ${selectedDatasetIds.length} 个数据集吗？此操作不可逆！`)) {
-      selectedDatasetIds.forEach(id => deleteDataset(id));
-      setSelectedDatasetIds([]);
-    }
+    requestConfirm({
+      title: '确认批量删除数据集？',
+      message: `确定要批量删除选中的 ${selectedDatasetIds.length} 个数据集吗？此操作不可逆！`,
+      confirmText: '确认删除',
+      variant: 'danger',
+      onConfirm: () => {
+        selectedDatasetIds.forEach(id => deleteDataset(id));
+        setSelectedDatasetIds([]);
+      }
+    });
   };
 
   if (isFormModalOpen) {

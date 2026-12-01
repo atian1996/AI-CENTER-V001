@@ -29,6 +29,7 @@ import { DatasetDetailModal } from './components/modals/DatasetDetailModal';
 import { SkillDetailModal } from './components/modals/SkillDetailModal';
 import { ModelCompareBar } from './components/modals/ModelCompareBar';
 import { Toast } from './components/common/Toast';
+import { ConfirmDialog } from './components/common/ConfirmDialog';
 import { AuthPage } from './components/auth/AuthPage';
 import { InviteFriendsModal } from './components/modals/InviteFriendsModal';
 import { AgentTrialPageView } from './components/marketplace/AgentTrialPageView';
@@ -110,6 +111,7 @@ const AppContent: React.FC = () => {
               }}
             />
           )}
+          <ConfirmDialog />
           <Toast />
         </div>
       );
@@ -122,6 +124,7 @@ const AppContent: React.FC = () => {
     return (
       <div className="min-h-screen w-full bg-[#0a0f1d] text-slate-100 font-sans selection:bg-blue-600 selection:text-white">
         <ScreencastPlayerView type={screencastType} />
+        <ConfirmDialog />
         <Toast />
       </div>
     );
@@ -132,6 +135,7 @@ const AppContent: React.FC = () => {
     return (
       <>
         <AuthPage />
+        <ConfirmDialog />
         <Toast />
       </>
     );
@@ -143,6 +147,7 @@ const AppContent: React.FC = () => {
     return (
       <>
         <OpcCommunityNetworkPage />
+        <ConfirmDialog />
         <Toast />
       </>
     );
@@ -153,6 +158,7 @@ const AppContent: React.FC = () => {
     return (
       <>
         <AigcRaceStandalonePage />
+        <ConfirmDialog />
         <Toast />
       </>
     );
@@ -235,6 +241,7 @@ const AppContent: React.FC = () => {
           onClose={() => setDetailSkill(null)}
         />
         <ModelCompareBar />
+        <ConfirmDialog />
         <Toast />
       </div>
     );
@@ -254,7 +261,7 @@ const AppContent: React.FC = () => {
         <InstanceDetailModal />
         <ComputeHistoryModal />
         
-        {/* Global Agent Modals */}
+        {/* Global Agent & Model Preview Modals */}
         {detailModalAgent && (
           <AgentDetailViewModal
             agent={detailModalAgent}
@@ -271,6 +278,42 @@ const AppContent: React.FC = () => {
             }}
           />
         )}
+
+        {subscribeModalAgent && (
+          <SubscribeModal
+            agent={subscribeModalAgent}
+            isOpen={!!subscribeModalAgent}
+            onClose={() => setSubscribeModalAgent(null)}
+            currentTrialLeft={trialCountLeft}
+            onSuccess={(newSub) => {
+              setSubscriptions(prev => ({ ...prev, [newSub.agentId]: newSub }));
+              setAgents(prev => prev.map(a => a.id === newSub.agentId ? { ...a, isPurchased: true } : a));
+            }}
+          />
+        )}
+
+        {quotaModalAgent && (
+          <QuotaExhaustedModal
+            agent={quotaModalAgent}
+            isOpen={!!quotaModalAgent}
+            onClose={() => setQuotaModalAgent(null)}
+            onSelectPayPerToken={() => {
+              setPayPerTokenAgents(prev => ({ ...prev, [quotaModalAgent.id]: true }));
+              showToast('已开启“按 Token 扣费”继续使用模式！');
+              const ag = quotaModalAgent;
+              setQuotaModalAgent(null);
+              setDetailModalAgent(ag);
+            }}
+            onSelectSubscribe={() => {
+              const ag = quotaModalAgent;
+              setQuotaModalAgent(null);
+              setSubscribeModalAgent(ag);
+            }}
+          />
+        )}
+
+        <AgentSandboxModal />
+        <ModelTryoutModal />
 
         <ModelDetailModal
           model={detailModel}
@@ -289,6 +332,7 @@ const AppContent: React.FC = () => {
           onClose={() => setDetailSkill(null)}
         />
 
+        <ConfirmDialog />
         {/* Toast Component */}
         <Toast />
       </div>
@@ -409,6 +453,7 @@ const AppContent: React.FC = () => {
       />
       <ModelCompareBar />
       <InviteFriendsModal />
+      <ConfirmDialog />
       <Toast />
     </div>
   );

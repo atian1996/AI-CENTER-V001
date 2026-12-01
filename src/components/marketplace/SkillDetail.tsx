@@ -53,7 +53,7 @@ interface SkillDetailProps {
 
 export const SkillDetail: React.FC<SkillDetailProps> = ({ skill, onBack, initialTab = 'overview', fromTitle }) => {
   const effectiveFromTitle = fromTitle || '插件市场';
-  const { showToast, downloadSkill, user } = useApp();
+  const { showToast, downloadSkill, user, requestConfirm } = useApp();
 
   // Active Tab: overview | files | comments
   const [activeTab, setActiveTab] = useState<'overview' | 'files' | 'comments'>(initialTab);
@@ -386,26 +386,38 @@ export const SkillDetail: React.FC<SkillDetailProps> = ({ skill, onBack, initial
 
   // 删除一级评论
   const handleDeleteComment = (commentId: string) => {
-    if (window.confirm('确定要删除该评论吗？其名下的所有二级回复也将一并移除。')) {
-      setComments(prev => prev.filter(c => c.id !== commentId));
-      showToast('评论及名下回复已成功删除');
-    }
+    requestConfirm({
+      title: '删除评论',
+      message: '确定要删除该评论吗？其名下的所有二级回复也将一并移除。',
+      confirmText: '确认删除',
+      variant: 'danger',
+      onConfirm: () => {
+        setComments(prev => prev.filter(c => c.id !== commentId));
+        showToast('评论及名下回复已成功删除');
+      }
+    });
   };
 
   // 删除二级回复
   const handleDeleteReply = (commentId: string, replyId: string) => {
-    if (window.confirm('确定要删除该条二级回复吗？')) {
-      setComments(prev => prev.map(c => {
-        if (c.id === commentId) {
-          return {
-            ...c,
-            replies: (c.replies || []).filter(r => r.id !== replyId)
-          };
-        }
-        return c;
-      }));
-      showToast('二级回复已删除');
-    }
+    requestConfirm({
+      title: '删除二级回复',
+      message: '确定要删除该条二级回复吗？',
+      confirmText: '确认删除',
+      variant: 'danger',
+      onConfirm: () => {
+        setComments(prev => prev.map(c => {
+          if (c.id === commentId) {
+            return {
+              ...c,
+              replies: (c.replies || []).filter(r => r.id !== replyId)
+            };
+          }
+          return c;
+        }));
+        showToast('二级回复已删除');
+      }
+    });
   };
 
   // Render File Tree Node

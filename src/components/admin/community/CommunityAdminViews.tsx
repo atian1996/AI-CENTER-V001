@@ -2,8 +2,7 @@ import React, { useState, useMemo, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import Markdown from 'react-markdown';
 import { useApp } from '../../../context/AppContext';
-import { FeedPost, CommunityBoard, CommunityBoardItem, CommunityCommentItem } from '../../../types';
-import { mockAdminComments25 } from '../../../data/mockCommunityComments';
+import { FeedPost, CommunityBoard, CommunityBoardItem, GlobalCommunityComment } from '../../../types';
 import { AdminPagination } from './AdminPagination';
 import {
   FileCheck,
@@ -63,6 +62,33 @@ export const CommunityAdminViews: React.FC<CommunityAdminViewsProps> = ({ active
   return <CommunityStatsAdminView />;
 };
 
+// 通用时间范围过滤辅助函数（兼容相对时间与绝对日期字符串）
+const matchesCommunityTimeFilter = (timeStr: string | undefined, filter: string): boolean => {
+  if (!filter || filter === '全部') return true;
+  if (!timeStr) return true;
+  const s = timeStr.trim();
+  const isTodayRelative = s.includes('刚刚') || s.includes('分钟前') || s.includes('小时前') || s.includes('今天');
+  if (isTodayRelative) return true;
+
+  const dayMatch = s.match(/(\d+)\s*天前/);
+  if (dayMatch) {
+    const daysAgo = parseInt(dayMatch[1], 10);
+    if (filter === 'today') return daysAgo === 0;
+    if (filter === 'week') return daysAgo <= 7;
+    if (filter === 'month') return daysAgo <= 30;
+    return true;
+  }
+
+  const parsed = Date.parse(s.replace(/\//g, '-'));
+  if (!Number.isNaN(parsed)) {
+    const diffDays = (Date.now() - parsed) / (1000 * 60 * 60 * 24);
+    if (filter === 'today') return diffDays <= 1 && diffDays >= -1;
+    if (filter === 'week') return diffDays <= 7;
+    if (filter === 'month') return diffDays <= 30;
+  }
+  return filter !== 'today';
+};
+
 // ==========================================
 // 1. 发帖审核 (CommunityAuditAdminView)
 // ==========================================
@@ -109,6 +135,10 @@ export const CommunityAuditAdminView: React.FC = () => {
       list = list.filter(p => p.board === boardFilter);
     }
 
+    if (timeFilter !== '全部') {
+      list = list.filter(p => matchesCommunityTimeFilter(p.time, timeFilter));
+    }
+
     if (searchQuery.trim()) {
       const q = searchQuery.toLowerCase();
       list = list.filter(p => 
@@ -120,7 +150,7 @@ export const CommunityAuditAdminView: React.FC = () => {
 
     // Sort by id / time desc
     return list.sort((a, b) => b.id.localeCompare(a.id));
-  }, [allPosts, statusFilter, boardFilter, searchQuery]);
+  }, [allPosts, statusFilter, boardFilter, timeFilter, searchQuery]);
 
   // Total pages and paginated slice
   const totalPages = Math.ceil(filteredList.length / pageSize) || 1;
@@ -546,6 +576,7 @@ export const CommunityPostAdminView: React.FC = () => {
     posts, 
     setPosts, 
     showToast, 
+    requestConfirm,
     toggleEssentialPost,
     communityBoards, 
     addCommunityBoard, 
@@ -736,14 +767,20 @@ export const CommunityPostAdminView: React.FC = () => {
 
   // Delete Post
   const handleDeletePost = (postId: string, title?: string) => {
-    if (confirm(`确定要彻底删除帖子《${title || '该社区动态'}》吗？删除后不可恢复。`)) {
-      setPosts(prev => prev.filter(p => p.id !== postId));
-      showToast('已彻底删除该帖子');
-      if (selectedPost?.id === postId) {
-        setIsDetailModalOpen(false);
-        setSelectedPost(null);
+    requestConfirm({
+      title: '彻底删除帖子确认',
+      message: `确定要彻底删除帖子《${title || '该社区动态'}》吗？删除后不可恢复。`,
+      variant: 'danger',
+      confirmText: '确认删除',
+      onConfirm: () => {
+        setPosts(prev => prev.filter(p => p.id !== postId));
+        showToast('已彻底删除该帖子');
+        if (selectedPost?.id === postId) {
+          setIsDetailModalOpen(false);
+          setSelectedPost(null);
+        }
       }
-    }
+    });
   };
 
   // Save/Update Board
@@ -1384,7 +1421,14 @@ export const CommunityPostAdminView: React.FC = () => {
 // 3. 评论管理 (CommunityCommentAdminView)
 // ==========================================
 export const CommunityCommentAdminView: React.FC = () => {
-  const { posts, showToast } = useApp();
+  const {
+    posts,
+    communityBoards,
+    communityComments,
+    deleteCommunityComment,
+    toggleCommunityCommentStatus,
+    requestConfirm
+  } = useApp();
 
   // Filters
   const [boardFilter, setBoardFilter] = useState<string>('全部板块');
@@ -1396,7 +1440,7 @@ export const CommunityCommentAdminView: React.FC = () => {
   const pageSize = 10;
 
   // Selected Comment Modal State
-  const [selectedComment, setSelectedComment] = useState<CommunityCommentItem | null>(null);
+  const [selectedComment, setSelectedComment] = useState<GlobalCommunityComment | null>(null);
   const [isDetailModalOpen, setIsDetailModalOpen] = useState(false);
 
   // Associated post for selected comment
@@ -1409,15 +1453,16 @@ export const CommunityCommentAdminView: React.FC = () => {
     );
   }, [selectedComment, posts]);
 
-  // Initial Mock Comments (25条贴合实际业务与技术场景的高质量评论数据)
-  const [comments, setComments] = useState<CommunityCommentItem[]>(mockAdminComments25);
-
-  // Filtered List
+  // Filtered List (directly backed by global communityComments)
   const filteredList = useMemo(() => {
-    let list = [...comments];
+    let list = [...communityComments];
 
     if (boardFilter !== '全部板块') {
       list = list.filter(c => c.board === boardFilter);
+    }
+
+    if (timeFilter !== '全部') {
+      list = list.filter(c => matchesCommunityTimeFilter(c.time, timeFilter));
     }
 
     if (searchQuery.trim()) {
@@ -1430,7 +1475,7 @@ export const CommunityCommentAdminView: React.FC = () => {
     }
 
     return list;
-  }, [comments, boardFilter, searchQuery]);
+  }, [communityComments, boardFilter, timeFilter, searchQuery]);
 
   // Total pages and paginated slice
   const totalPages = Math.ceil(filteredList.length / pageSize) || 1;
@@ -1455,16 +1500,21 @@ export const CommunityCommentAdminView: React.FC = () => {
     setCurrentPage(1);
   };
 
-  // Delete comment
+  // Delete comment (synced with AppContext & frontend)
   const handleDeleteComment = (commentId: string) => {
-    if (confirm('确认删除该条用户评论吗？删除后该评论及其嵌套回复将不再展示。')) {
-      setComments(prev => prev.filter(c => c.id !== commentId));
-      showToast('已成功删除该条评论');
-      if (selectedComment?.id === commentId) {
-        setIsDetailModalOpen(false);
-        setSelectedComment(null);
+    requestConfirm({
+      title: '删除评论确认',
+      message: '确认删除该条用户评论吗？删除后该评论及其嵌套回复将从前后台同步移除。',
+      variant: 'danger',
+      confirmText: '确认删除',
+      onConfirm: () => {
+        deleteCommunityComment(commentId);
+        if (selectedComment?.id === commentId) {
+          setIsDetailModalOpen(false);
+          setSelectedComment(null);
+        }
       }
-    }
+    });
   };
 
   return (
@@ -1480,11 +1530,9 @@ export const CommunityCommentAdminView: React.FC = () => {
             className="px-3 py-1.5 bg-slate-950 border border-slate-800 rounded-xl text-xs text-slate-200 outline-none focus:border-indigo-500 font-medium"
           >
             <option value="全部板块">全部板块</option>
-            <option value="厂商动态">厂商动态</option>
-            <option value="技术前沿">技术前沿</option>
-            <option value="活动速递">活动速递</option>
-            <option value="行业快讯">行业快讯</option>
-            <option value="极客圆桌">极客圆桌</option>
+            {communityBoards.map(b => (
+              <option key={b.id} value={b.name}>{b.name}</option>
+            ))}
           </select>
 
           <select
@@ -1495,6 +1543,7 @@ export const CommunityCommentAdminView: React.FC = () => {
             <option value="全部">全部时间范围</option>
             <option value="today">今天</option>
             <option value="week">近7天</option>
+            <option value="month">近30天</option>
           </select>
 
           <div className="relative">
@@ -1593,7 +1642,7 @@ export const CommunityCommentAdminView: React.FC = () => {
                       </td>
 
                       {/* Actions */}
-                      <td className="py-4 px-5 text-right space-x-2">
+                      <td className="py-4 px-5 text-right space-x-2 whitespace-nowrap">
                         <button
                           onClick={() => {
                             setSelectedComment(c);
@@ -1602,6 +1651,17 @@ export const CommunityCommentAdminView: React.FC = () => {
                           className="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-xs transition cursor-pointer"
                         >
                           查看详情
+                        </button>
+
+                        <button
+                          onClick={() => toggleCommunityCommentStatus(c.id)}
+                          className={`px-2.5 py-1 rounded-lg font-bold text-xs transition cursor-pointer border ${
+                            c.status === '已屏蔽'
+                              ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30 hover:bg-emerald-500/25'
+                              : 'bg-amber-500/15 text-amber-300 border-amber-500/30 hover:bg-amber-500/25'
+                          }`}
+                        >
+                          {c.status === '已屏蔽' ? '恢复显示' : '屏蔽'}
                         </button>
 
                         <button

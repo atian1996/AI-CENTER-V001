@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useApp } from '../../context/AppContext';
 import { 
   X, 
@@ -17,8 +17,10 @@ export const RechargeModal: React.FC<RechargeModalProps> = () => {
   const { 
     rechargeModalOpen, 
     setRechargeModalOpen, 
+    rechargeDefaultAmount,
     user, 
     setUser, 
+    recordAccountTransaction,
     showToast 
   } = useApp();
 
@@ -27,10 +29,22 @@ export const RechargeModal: React.FC<RechargeModalProps> = () => {
   const [paymentMethod, setPaymentMethod] = useState<'wechat' | 'alipay'>('wechat');
   const [isProcessingPay, setIsProcessingPay] = useState<boolean>(false);
 
+  const presetAmounts = [30, 50, 100, 200, 500, 1000];
+
+  useEffect(() => {
+    if (rechargeModalOpen && rechargeDefaultAmount > 0) {
+      if (presetAmounts.includes(rechargeDefaultAmount)) {
+        setSelectedAmount(rechargeDefaultAmount);
+        setCustomAmount('');
+      } else {
+        setCustomAmount(String(rechargeDefaultAmount));
+      }
+    }
+  }, [rechargeModalOpen, rechargeDefaultAmount]);
+
   if (!rechargeModalOpen) return null;
 
   const currentBalance = user?.balance ?? 25800.00;
-  const presetAmounts = [30, 50, 100, 200, 500, 1000];
 
   const handleClose = () => {
     setRechargeModalOpen(false);
@@ -50,11 +64,24 @@ export const RechargeModal: React.FC<RechargeModalProps> = () => {
     setTimeout(() => {
       const prevBal = currentBalance;
       const newBal = prevBal + finalAmount;
+      const payMethodLabel = paymentMethod === 'wechat' ? '微信支付' : '支付宝';
 
       setUser(prev => ({
         ...prev,
         balance: newBal
       }));
+
+      recordAccountTransaction({
+        type: '充值',
+        category: 'recharge',
+        detail: payMethodLabel,
+        amountText: `+¥${finalAmount.toFixed(2)}`,
+        balanceChangeText: `¥${prevBal.toFixed(2)}→¥${newBal.toFixed(2)}`,
+        status: '成功',
+        paymentMethod: payMethodLabel,
+        rmbAmount: finalAmount,
+        rmbBalanceAfter: newBal
+      });
 
       setIsProcessingPay(false);
       setRechargeModalOpen(false);

@@ -30,13 +30,23 @@ import {
 export const WorkspaceCompute: React.FC = () => {
   const { 
     gpuInstances, 
+    computeSpecs,
     toggleGpuInstanceStatus, 
     restartGpuInstance, 
     deleteGpuInstance,
     updateInstanceRemark,
     setActiveTab, 
-    showToast 
+    showToast,
+    requestConfirm
   } = useApp();
+
+  // 动态规格下拉选项（合并后台规格 + 当前实例规格）
+  const dynamicGpuSpecOptions = Array.from(
+    new Set([
+      ...(computeSpecs || []).map(s => s.gpuModel),
+      ...gpuInstances.map(i => i.gpuModel)
+    ].filter(Boolean))
+  );
 
   // Filters
   const [statusFilter, setStatusFilter] = useState<string>('all');
@@ -63,7 +73,7 @@ export const WorkspaceCompute: React.FC = () => {
     if (statusFilter !== 'all') {
       if (statusFilter === 'running' && inst.status !== 'running') return false;
       if (statusFilter === 'stopped' && inst.status !== 'stopped') return false;
-      if (statusFilter === 'other' && inst.status === 'running') return false;
+      if (statusFilter === 'other' && (inst.status === 'running' || inst.status === 'stopped')) return false;
     }
 
     // Spec filter
@@ -205,11 +215,9 @@ export const WorkspaceCompute: React.FC = () => {
                 className="px-3 py-1.5 rounded-md bg-white text-[#333333] text-xs font-medium border border-[#E0E0E0] focus:outline-hidden focus:border-[#1A1A1A] cursor-pointer transition"
               >
                 <option value="all">全部规格</option>
-                <option value="4090">RTX 4090</option>
-                <option value="A100">NVIDIA A100</option>
-                <option value="H100">NVIDIA H100</option>
-                <option value="T4">NVIDIA T4</option>
-                <option value="3090">RTX 3090</option>
+                {dynamicGpuSpecOptions.map(model => (
+                  <option key={model} value={model}>{model}</option>
+                ))}
               </select>
             </div>
 
@@ -458,9 +466,13 @@ export const WorkspaceCompute: React.FC = () => {
                           {/* 释放 / 删除 */}
                           <button
                             onClick={() => {
-                              if (confirm(`确认释放实例【${inst.name}】吗？释放后云端数据将彻底清理。`)) {
-                                deleteGpuInstance(inst.id);
-                              }
+                              requestConfirm({
+                                title: '确认释放实例？',
+                                message: `确认释放实例【${inst.name}】吗？释放后云端数据将彻底清理。`,
+                                confirmText: '确认释放',
+                                variant: 'danger',
+                                onConfirm: () => deleteGpuInstance(inst.id)
+                              });
                             }}
                             className="p-1.5 rounded text-[#991B1B] hover:bg-[#FEF2F2] transition cursor-pointer"
                             title="释放实例"
@@ -598,10 +610,16 @@ export const WorkspaceCompute: React.FC = () => {
             <div className="pt-4 border-t border-[#EAEAEA] flex items-center justify-between">
               <button
                 onClick={() => {
-                  if (confirm(`确认释放实例【${detailInstance.name}】吗？`)) {
-                    deleteGpuInstance(detailInstance.id);
-                    setDetailInstance(null);
-                  }
+                  requestConfirm({
+                    title: '确认释放实例？',
+                    message: `确认释放实例【${detailInstance.name}】吗？释放后云端数据将彻底清理。`,
+                    confirmText: '确认释放',
+                    variant: 'danger',
+                    onConfirm: () => {
+                      deleteGpuInstance(detailInstance.id);
+                      setDetailInstance(null);
+                    }
+                  });
                 }}
                 className="px-4 py-2 rounded-md text-[#991B1B] hover:bg-[#FEF2F2] font-medium text-xs transition cursor-pointer"
               >

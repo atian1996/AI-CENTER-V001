@@ -20,30 +20,29 @@ import {
   Zap,
   Info
 } from 'lucide-react';
-import { AccountTransaction, TransactionCategory } from '../../types';
-import { mockAccountTransactions, mockPointStoreItems } from '../../data/mockData';
+import { TransactionCategory } from '../../types';
+import { mockPointStoreItems } from '../../data/mockData';
 
 export const WorkspacePoints: React.FC = () => {
-  const { user, setUser, showToast, setWorkspaceSubTab, openRechargeModal } = useApp();
+  const {
+    user,
+    setUser,
+    showToast,
+    openRechargeModal,
+    hasCheckedInToday,
+    checkInToday,
+    accountTransactions,
+    recordAccountTransaction
+  } = useApp();
 
   // Tab State: 5 tabs as requested
   // 'all' | 'recharge' | 'expense' | 'points_earn' | 'points_spend'
   const [activeTab, setActiveTab] = useState<TransactionCategory | 'all'>('all');
   const [searchQuery, setSearchQuery] = useState('');
-  
-  // Transactions State
-  const [transactions, setTransactions] = useState<AccountTransaction[]>(mockAccountTransactions);
 
-  // Check-in State
-  const [hasCheckedInToday, setHasCheckedInToday] = useState(false);
-  const continuousDays = (user.continuousCheckInDays ?? 3) + (hasCheckedInToday ? 1 : 0);
-
-  // Recharge Modal State
-  const [showRechargeModal, setShowRechargeModal] = useState(false);
-  const [selectedAmount, setSelectedAmount] = useState<number>(100);
-  const [customAmount, setCustomAmount] = useState<string>('');
-  const [paymentMethod, setPaymentMethod] = useState<'wechat' | 'alipay'>('wechat');
-  const [isProcessingPay, setIsProcessingPay] = useState(false);
+  // 全局持久化流水与签到状态
+  const transactions = accountTransactions;
+  const continuousDays = user.continuousCheckInDays ?? 3;
 
   // Modal Triggers
   const [showRulesModal, setShowRulesModal] = useState(false);
@@ -56,103 +55,9 @@ export const WorkspacePoints: React.FC = () => {
   const frozenPoints = user.frozenPoints ?? 0;
   const frozenPointsWorthRmb = (frozenPoints * 0.01).toFixed(2);
 
-  const presetAmounts = [30, 50, 100, 200, 500, 1000];
-
-  // Format current date for transaction time string: "MM-DD HH:mm"
-  const getNowTimeString = () => {
-    const now = new Date();
-    const month = String(now.getMonth() + 1).padStart(2, '0');
-    const day = String(now.getDate()).padStart(2, '0');
-    const hours = String(now.getHours()).padStart(2, '0');
-    const minutes = String(now.getMinutes()).padStart(2, '0');
-    return `${month}-${day} ${hours}:${minutes}`;
-  };
-
-  // Handle Recharge Execution
-  const handleConfirmRecharge = () => {
-    const finalAmount = customAmount ? parseFloat(customAmount) : selectedAmount;
-    if (isNaN(finalAmount) || finalAmount <= 0) {
-      showToast('请输入有效的充值金额');
-      return;
-    }
-
-    setIsProcessingPay(true);
-
-    setTimeout(() => {
-      const prevBal = currentBalance;
-      const newBal = prevBal + finalAmount;
-
-      // Update User Balance in AppContext
-      setUser(prev => ({
-        ...prev,
-        balance: newBal
-      }));
-
-      const payMethodLabel = paymentMethod === 'wechat' ? '微信支付' : '支付宝';
-
-      // Add New Transaction Record
-      const newTx: AccountTransaction = {
-        id: `tx_${Date.now()}`,
-        time: getNowTimeString(),
-        type: '充值',
-        category: 'recharge',
-        detail: payMethodLabel,
-        amountText: `+¥${finalAmount.toFixed(2)}`,
-        balanceChangeText: `¥${prevBal.toFixed(2)}→¥${newBal.toFixed(2)}`,
-        status: '成功',
-        paymentMethod: payMethodLabel,
-        rmbAmount: finalAmount,
-        rmbBalanceAfter: newBal
-      };
-
-      setTransactions(prev => [newTx, ...prev]);
-      setIsProcessingPay(false);
-      setShowRechargeModal(false);
-      setCustomAmount('');
-      showToast(`充值成功！已成功向账户充值 ¥${finalAmount.toFixed(2)} 元`);
-    }, 500);
-  };
-
-  // Handle Daily Checkin with Transaction Record
+  // Handle Daily Checkin via global AppContext
   const handleCheckIn = () => {
-    if (hasCheckedInToday) {
-      showToast(`今日已签到，已连续签到 ${continuousDays} 天！`);
-      return;
-    }
-
-    const nextStreak = (user.continuousCheckInDays ?? 3) + 1;
-    // 连续签到 7 天额外 +20 积分，常规每天 5 积分
-    const isStreakBonus = nextStreak % 7 === 0;
-    const earnedPoints = isStreakBonus ? 25 : 5;
-    const prevPoints = currentPoints;
-    const newPoints = prevPoints + earnedPoints;
-
-    setHasCheckedInToday(true);
-    setUser(prev => ({
-      ...prev,
-      points: newPoints,
-      todayEarnedPoints: (prev.todayEarnedPoints || 0) + earnedPoints,
-      continuousCheckInDays: nextStreak
-    }));
-
-    const newTx: AccountTransaction = {
-      id: `tx_checkin_${Date.now()}`,
-      time: getNowTimeString(),
-      type: '积分获取',
-      category: 'points_earn',
-      detail: '每日签到',
-      amountText: `+${earnedPoints}分`,
-      balanceChangeText: `${prevPoints.toLocaleString()}→${newPoints.toLocaleString()}分`,
-      status: '成功',
-      source: '每日签到',
-      pointsAmountNum: earnedPoints,
-      remark: `连续签到第${nextStreak}天${isStreakBonus ? ' (含7天连续奖励+20分)' : ''}`,
-      pointsAmount: earnedPoints,
-      pointsBalanceAfter: newPoints
-    };
-
-    setTransactions(prev => [newTx, ...prev]);
-    showToast(`🎉 签到成功！获得 +${earnedPoints} 积分，已连续签到 ${nextStreak} 天！`);
+    checkInToday();
   };
 
   // Filter transactions based on active Tab and search query
@@ -849,23 +754,20 @@ export const WorkspacePoints: React.FC = () => {
                           const newPts = user.points - item.pointsRequired;
                           setUser(prev => ({ ...prev, points: newPts }));
                           
-                          // 增加积分消耗流水
-                          const storeTx: AccountTransaction = {
-                            id: `tx_store_${Date.now()}`,
-                            time: getNowTimeString(),
+                          // 增加全局积分消耗流水
+                          recordAccountTransaction({
                             type: '积分消耗',
                             category: 'points_spend',
                             detail: `兑换【${item.name}】`,
                             amountText: `-${item.pointsRequired}分`,
-                            balanceChangeText: `${user.points}→${newPts}分`,
+                            balanceChangeText: `${user.points.toLocaleString()}→${newPts.toLocaleString()}分`,
                             status: '成功',
                             purpose: '积分商城兑换',
                             pointsAmountNum: -item.pointsRequired,
                             remark: `兑换${item.name}`,
                             pointsAmount: -item.pointsRequired,
                             pointsBalanceAfter: newPts
-                          };
-                          setTransactions(prev => [storeTx, ...prev]);
+                          });
 
                           showToast(`成功兑换【${item.name}】！福利已自动发放`);
                           setShowStoreModal(false);

@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { ComputeRunningInstanceItem } from '../../../../types';
+import { useApp } from '../../../../context/AppContext';
 import {
   X,
   Activity,
@@ -42,6 +43,7 @@ export const InstanceDetailDrawer: React.FC<InstanceDetailDrawerProps> = ({
   onStopInstance,
   onReleaseInstance
 }) => {
+  const { showToast } = useApp();
   const [activeTab, setActiveTab] = useState<'metrics' | 'logs' | 'connect' | 'hardware'>('metrics');
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const [logFilter, setLogFilter] = useState<'all' | 'INFO' | 'WARN' | 'ERROR'>('all');
@@ -423,7 +425,7 @@ export const InstanceDetailDrawer: React.FC<InstanceDetailDrawerProps> = ({
                 </div>
 
                 <button
-                  onClick={() => alert('已获取宿主机最新容器系统事件日志')}
+                  onClick={() => showToast('已获取宿主机最新容器系统事件日志')}
                   className="flex items-center gap-1.5 px-3 py-1 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-lg text-xs transition-colors"
                 >
                   <RefreshCw className="w-3 h-3" />

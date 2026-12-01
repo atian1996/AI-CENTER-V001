@@ -71,7 +71,7 @@ const SkillReadOnlyModal: React.FC<{
               <div className="flex items-center gap-2">
                 <span className="text-[10px] font-extrabold px-2 py-0.5 rounded-md bg-purple-100 text-purple-700">Skill 详情 (只读)</span>
                 <span className={`text-[10px] font-extrabold px-2 py-0.5 rounded-md ${
-                  skill.status === '已上架'
+                  skill.status === '已上架' || skill.status === '已通过'
                     ? 'bg-emerald-100 text-emerald-800'
                     : skill.status === '待审核'
                     ? 'bg-amber-100 text-amber-800'
@@ -537,6 +537,7 @@ export const WorkspaceAssets: React.FC = () => {
     deleteSkill,
     setWorkspaceSubTab, 
     showToast, 
+    requestConfirm,
     openModal,
     setSelectedMainTab,
     toggleFavoriteAgent,
@@ -639,9 +640,22 @@ export const WorkspaceAssets: React.FC = () => {
   const createdAgents = agents.filter(ag => (ag.author === user.name || ag.author === 'zj' || ag.isDeveloped || ag.id.startsWith('app_') || ag.id.startsWith('ag_custom')) && !subscribedAgents.some(s => s.id === ag.id));
 
   // Filtered lists for 数据集: 我创建的 (我上传的)
-  const createdDatasets = datasets.filter(d => d.isCreatedByMe || d.author === 'zj' || d.id === 'ds_powerbi_retail');
+  const createdDatasets = datasets.filter(
+    d => d.isCreatedByMe || d.author === user.name || d.uploaderName === user.name || d.author === 'zj' || d.id === 'ds_powerbi_retail'
+  );
   const mountedDatasets = datasets.filter(d => d.isMounted || d.isFavorite || !d.isCreatedByMe);
   const currentDisplayDatasets = datasetScopeTab === 'created' ? createdDatasets : mountedDatasets;
+
+  // Filtered lists for Skill: 仅展示当前用户创建的 Skill，过滤掉平台官方与其他开发者技能
+  const createdSkills = skills.filter(
+    sk =>
+      sk.isCreatedByMe ||
+      (sk.uploaderType === 'user' &&
+        (sk.uploaderName === user.name ||
+          sk.developer === user.name ||
+          sk.uploaderName === 'zj' ||
+          sk.developer === 'zj'))
+  );
 
   const currentDisplayAgents = (agentScopeTab === 'created' ? createdAgents : subscribedAgents).filter(ag => {
     // 1. Type filter
@@ -746,8 +760,8 @@ export const WorkspaceAssets: React.FC = () => {
       <div className="flex items-center gap-6 border-b border-[#EAEAEA] text-xs">
         {[
           { key: 'agents', label: '我的 Agent', count: subscribedAgents.length, icon: Bot },
-          { key: 'datasets', label: '我的数据集', count: datasets.length, icon: Database },
-          { key: 'skills', label: '我的 Skill', count: skills.length, icon: Wrench },
+          { key: 'datasets', label: '我的数据集', count: createdDatasets.length + datasetDownloads.length, icon: Database },
+          { key: 'skills', label: '我的 Skill', count: createdSkills.length + skillDownloads.length, icon: Wrench },
         ].map((tab) => {
           const Icon = tab.icon;
           const isActive = activeAssetTab === tab.key;
@@ -1138,7 +1152,7 @@ export const WorkspaceAssets: React.FC = () => {
                             <button
                               onClick={() => {
                                 if (targetDs) downloadDataset(targetDs);
-                                showToast(`已重新下载数据集【${rec.datasetName}】`);
+                                else showToast(`已重新下载数据集【${rec.datasetName}】`);
                               }}
                               className="px-2.5 py-1 rounded bg-[#1A1A1A] hover:bg-[#333333] text-white font-medium text-xs cursor-pointer transition"
                             >
@@ -1146,10 +1160,16 @@ export const WorkspaceAssets: React.FC = () => {
                             </button>
                             <button
                               onClick={() => {
-                                if (confirm(`确定要从已下载列表中移除数据集【${rec.datasetName}】吗？`)) {
-                                  setDatasetDownloads(prev => prev.filter(r => r.id !== rec.id));
-                                  showToast(`已删除数据集【${rec.datasetName}】下载记录`);
-                                }
+                                requestConfirm({
+                                  title: '移除数据集下载记录',
+                                  message: `确定要从已下载列表中移除数据集【${rec.datasetName}】吗？`,
+                                  confirmText: '确认移除',
+                                  variant: 'danger',
+                                  onConfirm: () => {
+                                    setDatasetDownloads(prev => prev.filter(r => r.id !== rec.id));
+                                    showToast(`已删除数据集【${rec.datasetName}】下载记录`);
+                                  }
+                                });
                               }}
                               className="px-2.5 py-1 rounded bg-white hover:bg-[#FEF2F2] text-[#991B1B] border border-[#E5C5C5] text-xs font-medium transition cursor-pointer"
                             >
@@ -1246,10 +1266,15 @@ export const WorkspaceAssets: React.FC = () => {
                               </button>
                               <button
                                 onClick={() => {
-                                  if (confirm(`确定要删除待审核的数据集【${ds.name}】吗？`)) {
-                                    deleteDataset(ds.id);
-                                    showToast(`待审核数据集【${ds.name}】已成功删除`);
-                                  }
+                                  requestConfirm({
+                                    title: '删除待审核数据集',
+                                    message: `确定要删除待审核的数据集【${ds.name}】吗？删除后不可恢复。`,
+                                    confirmText: '确认删除',
+                                    variant: 'danger',
+                                    onConfirm: () => {
+                                      deleteDataset(ds.id);
+                                    }
+                                  });
                                 }}
                                 className="px-2.5 py-1 rounded bg-white hover:bg-[#FEF2F2] text-[#991B1B] border border-[#E5C5C5] text-xs font-medium transition cursor-pointer"
                               >
@@ -1269,10 +1294,15 @@ export const WorkspaceAssets: React.FC = () => {
                               </button>
                               <button
                                 onClick={() => {
-                                  if (confirm(`确定要删除驳回的数据集【${ds.name}】吗？`)) {
-                                    deleteDataset(ds.id);
-                                    showToast(`数据集【${ds.name}】已成功删除`);
-                                  }
+                                  requestConfirm({
+                                    title: '删除驳回数据集',
+                                    message: `确定要删除驳回的数据集【${ds.name}】吗？删除后不可恢复。`,
+                                    confirmText: '确认删除',
+                                    variant: 'danger',
+                                    onConfirm: () => {
+                                      deleteDataset(ds.id);
+                                    }
+                                  });
                                 }}
                                 className="px-2.5 py-1 rounded bg-white hover:bg-[#FEF2F2] text-[#991B1B] border border-[#E5C5C5] text-xs font-medium transition cursor-pointer"
                               >
@@ -1295,7 +1325,6 @@ export const WorkspaceAssets: React.FC = () => {
                                 <button
                                   onClick={() => {
                                     toggleDatasetStatus(ds.id, '已下架');
-                                    showToast(`数据集【${ds.name}】已下架`);
                                   }}
                                   className="px-2.5 py-1 rounded bg-white hover:bg-[#F5F5F5] border border-[#D4D4D4] text-[#333333] hover:text-[#1A1A1A] text-xs font-medium transition cursor-pointer"
                                 >
@@ -1305,7 +1334,6 @@ export const WorkspaceAssets: React.FC = () => {
                                 <button
                                   onClick={() => {
                                     toggleDatasetStatus(ds.id, '已上架');
-                                    showToast(`数据集【${ds.name}】已成功上架`);
                                   }}
                                   className="px-2.5 py-1 rounded bg-[#1A1A1A] hover:bg-[#333333] text-white text-xs font-medium transition cursor-pointer"
                                 >
@@ -1315,10 +1343,15 @@ export const WorkspaceAssets: React.FC = () => {
 
                               <button
                                 onClick={() => {
-                                  if (confirm(`确定要删除数据集【${ds.name}】吗？`)) {
-                                    deleteDataset(ds.id);
-                                    showToast(`数据集【${ds.name}】已成功删除`);
-                                  }
+                                  requestConfirm({
+                                    title: '删除数据集',
+                                    message: `确定要删除数据集【${ds.name}】吗？删除后不可恢复。`,
+                                    confirmText: '确认删除',
+                                    variant: 'danger',
+                                    onConfirm: () => {
+                                      deleteDataset(ds.id);
+                                    }
+                                  });
                                 }}
                                 className="px-2.5 py-1 rounded bg-white hover:bg-[#FEF2F2] text-[#991B1B] border border-[#E5C5C5] text-xs font-medium transition cursor-pointer"
                               >
@@ -1357,7 +1390,7 @@ export const WorkspaceAssets: React.FC = () => {
                 <span className={`px-1.5 py-0.2 rounded text-[10px] font-mono tabular-nums ${
                   skillScopeTab === 'created' ? 'bg-[#1A1A1A] text-white' : 'bg-[#EAEAEA] text-[#555555]'
                 }`}>
-                  {skills.filter(s => s.isCreatedByMe || s.uploaderType === 'user').length}
+                  {createdSkills.length}
                 </span>
               </button>
 
@@ -1438,7 +1471,7 @@ export const WorkspaceAssets: React.FC = () => {
                             <button
                               onClick={() => {
                                 if (targetSk) downloadSkill(targetSk);
-                                showToast(`已重新下载 Skill【${rec.skillName}】`);
+                                else showToast(`已重新下载 Skill【${rec.skillName}】`);
                               }}
                               className="px-2.5 py-1 rounded bg-[#1A1A1A] hover:bg-[#333333] text-white font-medium text-xs cursor-pointer transition"
                             >
@@ -1446,10 +1479,16 @@ export const WorkspaceAssets: React.FC = () => {
                             </button>
                             <button
                               onClick={() => {
-                                if (confirm(`确定要从已下载列表中移除 Skill【${rec.skillName}】吗？`)) {
-                                  setSkillDownloads(prev => prev.filter(r => r.id !== rec.id));
-                                  showToast(`已删除 Skill【${rec.skillName}】下载记录`);
-                                }
+                                requestConfirm({
+                                  title: '移除 Skill 下载记录',
+                                  message: `确定要从已下载列表中移除 Skill【${rec.skillName}】吗？`,
+                                  confirmText: '确认移除',
+                                  variant: 'danger',
+                                  onConfirm: () => {
+                                    setSkillDownloads(prev => prev.filter(r => r.id !== rec.id));
+                                    showToast(`已删除 Skill【${rec.skillName}】下载记录`);
+                                  }
+                                });
                               }}
                               className="px-2.5 py-1 rounded bg-white hover:bg-[#FEF2F2] text-[#991B1B] border border-[#E5C5C5] text-xs font-medium transition cursor-pointer"
                             >
@@ -1478,10 +1517,17 @@ export const WorkspaceAssets: React.FC = () => {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[#F2F2F2] text-[#333333]">
-                  {skills.map((sk) => {
+                  {createdSkills.length === 0 ? (
+                    <tr>
+                      <td colSpan={6} className="py-12 text-center text-[#888888] text-xs">
+                        您暂未创建任何 Skill 插件，可点击右上角「创建 Skill」发布您的专属插件。
+                      </td>
+                    </tr>
+                  ) : createdSkills.map((sk) => {
                     const isPending = sk.status === '待审核';
                     const isRejected = sk.status === '已驳回';
                     const isListed = sk.status === '已上架';
+                    const isApproved = sk.status === '已通过';
 
                     const slugVal = sk.repoPath ? sk.repoPath.split('/')[1] || sk.id : sk.id;
 
@@ -1509,7 +1555,7 @@ export const WorkspaceAssets: React.FC = () => {
 
                         <td className="py-3.5 px-4 whitespace-nowrap">
                           <span className={`inline-flex items-center gap-1.5 text-[11px] font-medium ${
-                            isListed
+                            isListed || isApproved
                               ? 'text-[#166534]'
                               : isPending
                               ? 'text-[#666666]'
@@ -1518,7 +1564,7 @@ export const WorkspaceAssets: React.FC = () => {
                               : 'text-[#888888]'
                           }`}>
                             <span className={`w-1.5 h-1.5 rounded-full ${
-                              isListed
+                              isListed || isApproved
                                 ? 'bg-[#15803D]'
                                 : isPending
                                 ? 'bg-[#D97706]'
@@ -1526,7 +1572,7 @@ export const WorkspaceAssets: React.FC = () => {
                                 ? 'bg-[#991B1B]'
                                 : 'bg-[#9CA3AF]'
                             }`} />
-                            {isListed ? '已上架' : isPending ? '待审核' : isRejected ? '已驳回' : '未上架'}
+                            {isListed ? '已上架' : isApproved ? '已通过' : isPending ? '待审核' : isRejected ? '已驳回' : '未上架'}
                           </span>
                           {isRejected && sk.auditReason && (
                             <div className="text-[10px] text-[#991B1B] mt-0.5 max-w-xs truncate" title={sk.auditReason}>
@@ -1547,10 +1593,15 @@ export const WorkspaceAssets: React.FC = () => {
                               </button>
                               <button
                                 onClick={() => {
-                                  if (confirm(`确定要删除待审核的 Skill 插件【${sk.name}】吗？`)) {
-                                    deleteSkill(sk.id);
-                                    showToast(`待审核 Skill 插件【${sk.name}】已成功删除`);
-                                  }
+                                  requestConfirm({
+                                    title: '删除待审核 Skill',
+                                    message: `确定要删除待审核的 Skill 插件【${sk.name}】吗？删除后不可恢复。`,
+                                    confirmText: '确认删除',
+                                    variant: 'danger',
+                                    onConfirm: () => {
+                                      deleteSkill(sk.id);
+                                    }
+                                  });
                                 }}
                                 className="px-2.5 py-1 rounded bg-white hover:bg-[#FEF2F2] text-[#991B1B] border border-[#E5C5C5] text-xs font-medium transition cursor-pointer"
                               >
@@ -1570,10 +1621,15 @@ export const WorkspaceAssets: React.FC = () => {
                               </button>
                               <button
                                 onClick={() => {
-                                  if (confirm(`确定要删除驳回的 Skill 插件【${sk.name}】吗？`)) {
-                                    deleteSkill(sk.id);
-                                    showToast(`Skill 插件【${sk.name}】已成功删除`);
-                                  }
+                                  requestConfirm({
+                                    title: '删除驳回 Skill',
+                                    message: `确定要删除驳回的 Skill 插件【${sk.name}】吗？删除后不可恢复。`,
+                                    confirmText: '确认删除',
+                                    variant: 'danger',
+                                    onConfirm: () => {
+                                      deleteSkill(sk.id);
+                                    }
+                                  });
                                 }}
                                 className="px-2.5 py-1 rounded bg-white hover:bg-[#FEF2F2] text-[#991B1B] border border-[#E5C5C5] text-xs font-medium transition cursor-pointer"
                               >
@@ -1582,7 +1638,7 @@ export const WorkspaceAssets: React.FC = () => {
                             </>
                           )}
 
-                          {/* 3. 未上架 / 已上架: 支持【详情】、【上架/下架】和【删除】 */}
+                          {/* 3. 已通过 / 未上架 / 已上架: 支持【详情】、【上架/下架】和【删除】 */}
                           {!isPending && !isRejected && (
                             <>
                               <button
@@ -1596,7 +1652,6 @@ export const WorkspaceAssets: React.FC = () => {
                                 <button
                                   onClick={() => {
                                     toggleSkillStatus(sk.id, '已下架');
-                                    showToast(`Skill【${sk.name}】已成功下架`);
                                   }}
                                   className="px-2.5 py-1 rounded bg-white hover:bg-[#F5F5F5] border border-[#D4D4D4] text-[#333333] hover:text-[#1A1A1A] text-xs font-medium transition cursor-pointer"
                                 >
@@ -1606,7 +1661,6 @@ export const WorkspaceAssets: React.FC = () => {
                                 <button
                                   onClick={() => {
                                     toggleSkillStatus(sk.id, '已上架');
-                                    showToast(`Skill【${sk.name}】已成功上架`);
                                   }}
                                   className="px-2.5 py-1 rounded bg-[#1A1A1A] hover:bg-[#333333] text-white text-xs font-medium transition cursor-pointer"
                                 >
@@ -1616,10 +1670,15 @@ export const WorkspaceAssets: React.FC = () => {
 
                               <button
                                 onClick={() => {
-                                  if (confirm(`确定要删除 Skill 插件【${sk.name}】吗？`)) {
-                                    deleteSkill(sk.id);
-                                    showToast(`Skill 插件【${sk.name}】已成功删除`);
-                                  }
+                                  requestConfirm({
+                                    title: '删除 Skill 插件',
+                                    message: `确定要删除 Skill 插件【${sk.name}】吗？删除后不可恢复。`,
+                                    confirmText: '确认删除',
+                                    variant: 'danger',
+                                    onConfirm: () => {
+                                      deleteSkill(sk.id);
+                                    }
+                                  });
                                 }}
                                 className="px-2.5 py-1 rounded bg-white hover:bg-[#FEF2F2] text-[#991B1B] border border-[#E5C5C5] text-xs font-medium transition cursor-pointer"
                               >
@@ -1667,7 +1726,6 @@ export const WorkspaceAssets: React.FC = () => {
               status: '待审核',
               auditReason: undefined
             });
-            showToast(`Skill 插件【${updates.name || editingSkill.name}】已修改并重新提交`);
             setEditingSkill(null);
           }}
         />
@@ -1680,7 +1738,6 @@ export const WorkspaceAssets: React.FC = () => {
           onClose={() => setEditingDataset(null)}
           onSave={(updates) => {
             updateDataset(editingDataset.id, updates);
-            showToast(`数据集【${updates.name || editingDataset.name}】已修改并重新提交`);
             setEditingDataset(null);
           }}
         />

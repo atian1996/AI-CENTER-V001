@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useRef } from 'react';
 import { useApp } from '../../context/AppContext';
 import { 
   User, 
@@ -9,25 +9,52 @@ import {
 } from 'lucide-react';
 
 export const WorkspaceSettings: React.FC = () => {
-  const { user, setUser, showToast } = useApp();
+  const { user, updateUserProfile, showToast } = useApp();
+  const avatarInputRef = useRef<HTMLInputElement | null>(null);
 
   // Profile Form state
+  const [avatar, setAvatar] = useState(user.avatar);
   const [name, setName] = useState(user.name);
   const [bio, setBio] = useState(user.bio);
   const [githubUrl, setGithubUrl] = useState(user.githubUrl || '');
   const [websiteUrl, setWebsiteUrl] = useState(user.websiteUrl || '');
-  const [identityTag, setIdentityTag] = useState(user.identityTag);
+
+  const handleAvatarChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (!file.type.startsWith('image/')) {
+      showToast('请选择 JPG、PNG 或 WebP 格式的图片文件');
+      return;
+    }
+    if (file.size > 2 * 1024 * 1024) {
+      showToast('头像图片大小不能超过 2MB');
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === 'string') {
+        setAvatar(reader.result);
+        showToast('新头像已加载，点击右下角「保存资料」生效');
+      }
+    };
+    reader.readAsDataURL(file);
+    e.target.value = '';
+  };
 
   const handleSaveProfile = () => {
-    setUser({
-      ...user,
-      name,
+    const trimmedName = name.trim();
+    if (!trimmedName) {
+      showToast('开发者昵称不能为空');
+      return;
+    }
+    updateUserProfile({
+      name: trimmedName,
+      avatar,
       bio,
       githubUrl,
-      websiteUrl,
-      identityTag
+      websiteUrl
     });
-    showToast('🎉 个人资料保存成功！');
+    showToast('🎉 个人资料保存成功，已同步更新关联内容！');
   };
 
   return (
@@ -41,7 +68,7 @@ export const WorkspaceSettings: React.FC = () => {
             <span>我的资料</span>
           </h2>
           <p className="text-xs text-[#666666] mt-1">
-            管理更新您的头像、昵称、身份类型、个人简介及社交主页链接
+            管理更新您的头像、昵称、个人简介及社交主页链接
           </p>
         </div>
       </div>
@@ -51,14 +78,22 @@ export const WorkspaceSettings: React.FC = () => {
         
         {/* Avatar Section */}
         <div className="flex items-center gap-5 pb-6 border-b border-[#F2F2F2]">
+          <input
+            ref={avatarInputRef}
+            type="file"
+            accept="image/*"
+            onChange={handleAvatarChange}
+            className="hidden"
+          />
           <div className="relative group">
             <img 
-              src={user.avatar} 
-              alt={user.name} 
+              src={avatar} 
+              alt={name || user.name} 
               className="w-20 h-20 rounded-md object-cover border border-[#EAEAEA]" 
             />
             <button
-              onClick={() => showToast('选择新头像功能已调起')}
+              type="button"
+              onClick={() => avatarInputRef.current?.click()}
               className="absolute inset-0 rounded-md bg-black/45 text-white opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center cursor-pointer"
             >
               <Camera className="w-5 h-5" />
@@ -67,15 +102,12 @@ export const WorkspaceSettings: React.FC = () => {
 
           <div className="space-y-2">
             <div className="flex flex-wrap items-center gap-2.5">
-              <h3 className="text-base font-semibold text-[#1A1A1A]">{user.name}</h3>
-              {/* 身份标签：纯黑底白字，彰显高级极简质感 */}
-              <span className="px-2.5 py-0.5 rounded text-[11px] font-medium bg-[#1A1A1A] text-white">
-                {identityTag}
-              </span>
+              <h3 className="text-base font-semibold text-[#1A1A1A]">{name || user.name}</h3>
             </div>
-            <p className="text-xs text-[#888888]">支持 JPG、PNG 格式，建议尺寸 200×200px</p>
+            <p className="text-xs text-[#888888]">支持 JPG、PNG 格式，建议尺寸 200×200px（最大 2MB）</p>
             <button
-              onClick={() => showToast('选择新头像功能已调起')}
+              type="button"
+              onClick={() => avatarInputRef.current?.click()}
               className="px-3.5 py-1.5 rounded-md bg-white hover:bg-[#F5F5F5] border border-[#D4D4D4] hover:border-[#1A1A1A] text-[#333333] hover:text-[#1A1A1A] text-xs font-medium transition cursor-pointer"
             >
               更换头像
@@ -86,35 +118,17 @@ export const WorkspaceSettings: React.FC = () => {
         {/* Input Fields：纯白背景 + 极细浅灰边框，聚焦变纯黑边框 */}
         <div className="space-y-5 text-xs">
           
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
-            <div>
-              <label className="block text-[#1A1A1A] font-semibold mb-1.5">
-                昵称 / 开发者 ID
-              </label>
-              <input
-                type="text"
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                placeholder="请输入您的开发者昵称"
-                className="w-full px-3.5 py-2.5 bg-white border border-[#E0E0E0] rounded-md font-medium text-[#1A1A1A] placeholder-[#999999] outline-none focus:border-[#1A1A1A] transition"
-              />
-            </div>
-
-            <div>
-              <label className="block text-[#1A1A1A] font-semibold mb-1.5">
-                身份类型
-              </label>
-              <select
-                value={identityTag}
-                onChange={(e) => setIdentityTag(e.target.value)}
-                className="w-full px-3.5 py-2.5 bg-white border border-[#E0E0E0] rounded-md font-medium text-[#1A1A1A] outline-none focus:border-[#1A1A1A] transition cursor-pointer"
-              >
-                <option value="高级开发者 / 算法工程师">高级开发者 / 算法工程师</option>
-                <option value="AI 创客 / 独立开发者">AI 创客 / 独立开发者</option>
-                <option value="企业研发组 / 架构师">企业研发组 / 架构师</option>
-                <option value="数据贡献者 / 数据分析师">数据贡献者 / 数据分析师</option>
-              </select>
-            </div>
+          <div>
+            <label className="block text-[#1A1A1A] font-semibold mb-1.5">
+              昵称 / 开发者 ID
+            </label>
+            <input
+              type="text"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              placeholder="请输入您的开发者昵称"
+              className="w-full px-3.5 py-2.5 bg-white border border-[#E0E0E0] rounded-md font-medium text-[#1A1A1A] placeholder-[#999999] outline-none focus:border-[#1A1A1A] transition"
+            />
           </div>
 
           <div>

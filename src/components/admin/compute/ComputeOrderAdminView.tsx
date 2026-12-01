@@ -44,7 +44,8 @@ export const ComputeOrderAdminView: React.FC = () => {
     focusedComputeOrderId,
     setFocusedComputeOrderId,
     navigateToComputeInstance,
-    showToast
+    showToast,
+    requestConfirm
   } = useApp();
 
   const [searchTerm, setSearchTerm] = useState('');
@@ -563,9 +564,13 @@ export const ComputeOrderAdminView: React.FC = () => {
                           {order.status === '运行中' && (
                             <button
                               onClick={() => {
-                                if (window.confirm(`确定要强制停止订单 ${order.orderNo || order.id} 对应实例运行吗？`)) {
-                                  stopComputeOrder(order.id);
-                                }
+                                requestConfirm({
+                                  title: '确认强制停止实例？',
+                                  message: `确定要强制停止订单 ${order.orderNo || order.id} 对应实例运行吗？`,
+                                  confirmText: '确认关机',
+                                  variant: 'warning',
+                                  onConfirm: () => stopComputeOrder(order.id)
+                                });
                               }}
                               className="p-1.5 bg-slate-800 hover:bg-amber-600 hover:text-white text-amber-400 rounded-lg transition-colors"
                               title="强制关机停机"
@@ -578,9 +583,13 @@ export const ComputeOrderAdminView: React.FC = () => {
                           {order.status === '已停止' && (
                             <button
                               onClick={() => {
-                                if (window.confirm(`确定要彻底释放并销毁订单 ${order.orderNo || order.id} 实例资源吗？`)) {
-                                  releaseComputeOrder(order.id);
-                                }
+                                requestConfirm({
+                                  title: '确认彻底释放资源？',
+                                  message: `确定要彻底释放并销毁订单 ${order.orderNo || order.id} 实例资源吗？`,
+                                  confirmText: '确认释放',
+                                  variant: 'danger',
+                                  onConfirm: () => releaseComputeOrder(order.id)
+                                });
                               }}
                               className="p-1.5 bg-slate-800 hover:bg-rose-600 hover:text-white text-rose-400 rounded-lg transition-colors"
                               title="彻底释放销毁资源"

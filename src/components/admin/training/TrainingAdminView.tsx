@@ -49,6 +49,10 @@ interface CourseFormDraft {
   briefIntro: string;
   introMarkdown: string;
   chapters: ChapterDraft[];
+  advisorWechat: string;
+  advisorPhone: string;
+  advisorEmail: string;
+  advisorQrHint: string;
 }
 
 const DEFAULT_ADVISOR_CONTACTS = [
@@ -96,7 +100,11 @@ const createEmptyCourseDraft = (): CourseFormDraft => ({
       hours: '6',
       contentMarkdown: '### 本章学习重点\n\n- 理解核心架构原理与工程边界\n- 完成本地与云端实战开发环境配置'
     }
-  ]
+  ],
+  advisorWechat: DEFAULT_ADVISOR_CONTACTS[0].value,
+  advisorPhone: DEFAULT_ADVISOR_CONTACTS[1].value,
+  advisorEmail: DEFAULT_ADVISOR_CONTACTS[2].value,
+  advisorQrHint: '扫码添加专属教务顾问微信，获取课程试听、开班排期与团报优惠'
 });
 
 const buildDraftFromCourse = (course: CertificationItem): CourseFormDraft => {
@@ -113,6 +121,14 @@ const buildDraftFromCourse = (course: CertificationItem): CourseFormDraft => {
         }))
       : [];
 
+  const contacts = course.advisorContacts || DEFAULT_ADVISOR_CONTACTS;
+  const advisorWechat =
+    contacts.find((item) => item.label.includes('微信'))?.value || contacts[0]?.value || DEFAULT_ADVISOR_CONTACTS[0].value;
+  const advisorPhone =
+    contacts.find((item) => item.label.includes('电话'))?.value || contacts[1]?.value || DEFAULT_ADVISOR_CONTACTS[1].value;
+  const advisorEmail =
+    contacts.find((item) => item.label.includes('邮箱'))?.value || contacts[2]?.value || DEFAULT_ADVISOR_CONTACTS[2].value;
+
   return {
     id: course.id,
     name: course.name || '',
@@ -125,7 +141,11 @@ const buildDraftFromCourse = (course: CertificationItem): CourseFormDraft => {
     coreCapabilities: [...(course.coreCapabilities || [])],
     briefIntro: course.briefIntro || '',
     introMarkdown: course.introMarkdown || '',
-    chapters
+    chapters,
+    advisorWechat,
+    advisorPhone,
+    advisorEmail,
+    advisorQrHint: course.advisorQrHint || '扫码添加专属教务顾问微信，获取课程试听、开班排期与团报优惠'
   };
 };
 
@@ -570,6 +590,13 @@ export const TrainingAdminView: React.FC = () => {
     });
 
     const shortLevelName = `${activeSystem.shortName || activeSystem.name.replace('体系', '').trim()} ${courseDraft.level}`;
+    const advisorContacts = [
+      { label: '教务与课程顾问微信', value: courseDraft.advisorWechat.trim() || DEFAULT_ADVISOR_CONTACTS[0].value, copyable: true },
+      { label: '官方报名咨询电话', value: courseDraft.advisorPhone.trim() || DEFAULT_ADVISOR_CONTACTS[1].value, copyable: true },
+      { label: '企业团报与内训邮箱', value: courseDraft.advisorEmail.trim() || DEFAULT_ADVISOR_CONTACTS[2].value, copyable: true }
+    ];
+    const advisorQrHint =
+      courseDraft.advisorQrHint.trim() || '扫码添加专属教务顾问微信，获取课程试听、开班排期与团报优惠';
 
     if (courseDraft.id) {
       // 编辑现有课程（保留原有 status 和 createdAt）
@@ -593,7 +620,9 @@ export const TrainingAdminView: React.FC = () => {
             coreCapabilities: courseDraft.coreCapabilities,
             briefIntro: courseDraft.briefIntro.trim(),
             introMarkdown: courseDraft.introMarkdown,
-            learningPath
+            learningPath,
+            advisorContacts,
+            advisorQrHint
           };
         })
       );
@@ -626,8 +655,8 @@ export const TrainingAdminView: React.FC = () => {
         recognitionPoints: [],
         introMarkdown: courseDraft.introMarkdown || '## 课程介绍\n\n课程详情内容待完善。',
         learningPath,
-        advisorContacts: DEFAULT_ADVISOR_CONTACTS,
-        advisorQrHint: '扫码添加专属教务顾问微信，获取课程试听、开班排期与团报优惠',
+        advisorContacts,
+        advisorQrHint,
         status: 'hidden',
         createdAt: formatDateTime(new Date())
       };
@@ -1586,6 +1615,62 @@ export const TrainingAdminView: React.FC = () => {
               <Plus className="w-4 h-4" />
               <span>添加章节</span>
             </button>
+          </div>
+        </section>
+
+        {/* 区块四：报名咨询顾问配置 */}
+        <section className="rounded-2xl bg-slate-900/80 border border-slate-800 p-6 space-y-5">
+          <div className="border-b border-slate-800 pb-3.5">
+            <h3 className="text-sm font-black text-white">区块四：课程顾问与报名联系方式</h3>
+            <p className="text-xs text-slate-400 mt-0.5">
+              对应前台课程详情页点击「立即报名」后弹出的联系课程顾问信息，修改后实时同步
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div>
+              <label className="block text-xs font-bold text-slate-300 mb-1.5">教务与课程顾问微信</label>
+              <input
+                type="text"
+                value={courseDraft.advisorWechat}
+                onChange={(e) => setCourseDraft((prev) => ({ ...prev, advisorWechat: e.target.value }))}
+                placeholder="AI_Training_01"
+                className="w-full px-3.5 py-2.5 bg-slate-950 border border-slate-800 rounded-xl text-xs text-white placeholder:text-slate-500 outline-none focus:border-indigo-500 transition"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-bold text-slate-300 mb-1.5">官方报名咨询电话</label>
+              <input
+                type="text"
+                value={courseDraft.advisorPhone}
+                onChange={(e) => setCourseDraft((prev) => ({ ...prev, advisorPhone: e.target.value }))}
+                placeholder="400-880-2026"
+                className="w-full px-3.5 py-2.5 bg-slate-950 border border-slate-800 rounded-xl text-xs text-white placeholder:text-slate-500 outline-none focus:border-indigo-500 transition"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-bold text-slate-300 mb-1.5">企业团报与内训邮箱</label>
+              <input
+                type="email"
+                value={courseDraft.advisorEmail}
+                onChange={(e) => setCourseDraft((prev) => ({ ...prev, advisorEmail: e.target.value }))}
+                placeholder="training@ai-ops-center.cn"
+                className="w-full px-3.5 py-2.5 bg-slate-950 border border-slate-800 rounded-xl text-xs text-white placeholder:text-slate-500 outline-none focus:border-indigo-500 transition"
+              />
+            </div>
+
+            <div className="md:col-span-3">
+              <label className="block text-xs font-bold text-slate-300 mb-1.5">弹窗引导说明</label>
+              <input
+                type="text"
+                value={courseDraft.advisorQrHint}
+                onChange={(e) => setCourseDraft((prev) => ({ ...prev, advisorQrHint: e.target.value }))}
+                placeholder="扫码添加专属教务顾问微信，获取课程试听、开班排期与团报优惠"
+                className="w-full px-3.5 py-2.5 bg-slate-950 border border-slate-800 rounded-xl text-xs text-white placeholder:text-slate-500 outline-none focus:border-indigo-500 transition"
+              />
+            </div>
           </div>
         </section>
 

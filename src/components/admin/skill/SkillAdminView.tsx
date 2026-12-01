@@ -45,7 +45,7 @@ export const SkillAdminView: React.FC<SkillAdminViewProps> = ({ activeSubMenu })
     return <SkillAuditAdminView />;
   }
 
-  const { skills, setSkills, showToast } = useApp();
+  const { skills, setSkills, showToast, requestConfirm } = useApp();
 
   // Mode: 'list' | 'create' | 'edit'
   const [viewMode, setViewMode] = useState<'list' | 'create' | 'edit'>('list');
@@ -228,10 +228,16 @@ export const SkillAdminView: React.FC<SkillAdminViewProps> = ({ activeSubMenu })
   };
 
   const handleDelete = (id: string, name: string) => {
-    if (window.confirm(`确定要删除 Skill 插件【${name}】吗？删除后不可恢复。`)) {
-      setSkills(prev => prev.filter(s => s.id !== id));
-      showToast(`已成功删除 Skill 插件【${name}】`);
-    }
+    requestConfirm({
+      title: '确认删除 Skill 插件？',
+      message: `确定要删除 Skill 插件【${name}】吗？删除后不可恢复。`,
+      confirmText: '确认删除',
+      variant: 'danger',
+      onConfirm: () => {
+        setSkills(prev => prev.filter(s => s.id !== id));
+        showToast(`已成功删除 Skill 插件【${name}】`);
+      }
+    });
   };
 
   // Filter skills list
@@ -857,7 +863,7 @@ export const SkillAuditAdminView: React.FC = () => {
       const status = sk.status || '已上架';
       if (statusFilter !== '全部') {
         if (statusFilter === '待审核' && status !== '待审核') return false;
-        if (statusFilter === '已通过' && status !== '已通过' && status !== '已上架' && status !== '已下架') return false;
+        if (statusFilter === '已通过' && status !== '已通过' && status !== '已上架' && status !== '已下架' && (status as string) !== '未上架') return false;
         if (statusFilter === '已驳回' && status !== '已驳回') return false;
       }
 
@@ -877,13 +883,13 @@ export const SkillAuditAdminView: React.FC = () => {
       if (item.id === sk.id) {
         return {
           ...item,
-          status: '未上架' as any, // 刚通过审核的 skill 默认为下架/未上架状态，由用户在前台自行上架
+          status: '已通过',
           auditReason: ''
         };
       }
       return item;
     }));
-    showToast(`Skill 插件【${sk.name}】审核通过！默认初始为下架状态，用户可随时在上架操作。`);
+    showToast(`Skill 插件【${sk.name}】审核通过！用户可在“我的资产”中随时自主上架。`);
     if (detailSkill?.id === sk.id) {
       setDetailSkill(null);
     }
@@ -1055,7 +1061,7 @@ if __name__ == "__main__":
                 filteredAuditList.map(sk => {
                   const status = sk.status || '已上架';
                   const isPending = status === '待审核';
-                  const isApproved = status === '已通过' || status === '已上架' || status === '已下架';
+                  const isApproved = status === '已通过' || status === '已上架' || status === '已下架' || (status as string) === '未上架';
                   const isRejected = status === '已驳回';
 
                   return (

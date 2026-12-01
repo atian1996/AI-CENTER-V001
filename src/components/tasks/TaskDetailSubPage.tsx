@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import ReactMarkdown from 'react-markdown';
 import { useApp } from '../../context/AppContext';
 import { TaskItem } from '../../types';
 import { motion } from 'motion/react';
@@ -507,10 +508,9 @@ export const TaskDetailSubPage: React.FC<TaskDetailSubPageProps> = ({ taskId, on
                 <span className="w-2.5 h-2.5 rounded-full bg-indigo-600" />
                 <span>任务背景与需求描述</span>
               </h3>
-              <div
-                className="p-6 bg-slate-50/60 border border-slate-200/90 rounded-2xl text-xs text-slate-700 leading-relaxed font-medium whitespace-pre-line"
-                dangerouslySetInnerHTML={{ __html: task.description }}
-              />
+              <div className="p-6 bg-slate-50/60 border border-slate-200/90 rounded-2xl text-xs text-slate-700 leading-relaxed font-medium prose prose-sm max-w-none prose-slate">
+                <ReactMarkdown>{(task.description || '').replace(/<[^>]+>/g, '')}</ReactMarkdown>
+              </div>
             </div>
 
             {/* 验收标准 */}
@@ -519,10 +519,9 @@ export const TaskDetailSubPage: React.FC<TaskDetailSubPageProps> = ({ taskId, on
                 <span className="w-2.5 h-2.5 rounded-full bg-emerald-600" />
                 <span>成果验收标准与交付规范</span>
               </h3>
-              <div
-                className="p-6 bg-emerald-50/40 border border-emerald-200/90 rounded-2xl text-xs text-slate-700 leading-relaxed font-medium whitespace-pre-line"
-                dangerouslySetInnerHTML={{ __html: task.acceptanceCriteria }}
-              />
+              <div className="p-6 bg-emerald-50/40 border border-emerald-200/90 rounded-2xl text-xs text-slate-700 leading-relaxed font-medium prose prose-sm max-w-none prose-slate">
+                <ReactMarkdown>{(task.acceptanceCriteria || '').replace(/<[^>]+>/g, '')}</ReactMarkdown>
+              </div>
             </div>
 
             {/* 奖励与结算细则 */}
@@ -692,11 +691,11 @@ export const TaskDetailSubPage: React.FC<TaskDetailSubPageProps> = ({ taskId, on
                     <div className="flex flex-wrap items-center gap-2 pt-1">
                       <span className="px-2.5 py-1 rounded-lg bg-purple-50 text-purple-700 text-[11px] font-semibold flex items-center gap-1 border border-purple-100">
                         <Box className="w-3 h-3 text-purple-500" />
-                        窗口: 128K Tokens
+                        窗口: {m.contextLength || '128K Tokens'}
                       </span>
                       <span className="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-600 text-[11px] font-semibold flex items-center gap-1">
                         <Zap className="w-3 h-3 text-amber-500" />
-                        吞吐: 120 Tokens/s
+                        {m.throughputTps ? `吞吐: ${m.throughputTps} Tokens/s` : `延迟: ${m.latencyMs || 280}ms`}
                       </span>
                     </div>
                   </div>

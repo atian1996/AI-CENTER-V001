@@ -35,7 +35,7 @@ const parseTime = (timeStr?: string): number => {
 };
 
 export const WorkspaceTasks: React.FC = () => {
-  const { tasks, user, withdrawTask, deleteTask, showToast } = useApp();
+  const { tasks, user, withdrawTask, deleteTask, showToast, requestConfirm } = useApp();
 
   // 主切换: 我发布的任务 | 我接单的任务 (默认直接打开我接单的任务，支持记忆切换偏好)
   const [activeTab, setActiveTab] = useState<'published' | 'undertaken'>(() => {
@@ -114,7 +114,10 @@ export const WorkspaceTasks: React.FC = () => {
       .filter(t => {
         const myRecord = (t.takers || []).find(tk => tk.username === user.name || tk.username.includes('你') || tk.username.includes('极客小千'));
         const mySub = (t.submissions || []).find(s => s.username === user.name || s.username.includes('你') || s.username.includes('极客小千'));
-        const isWinner = t.winner?.username === myRecord?.username || t.winner?.username === user.name || t.winner?.username?.includes('你') || mySub?.status === '已通过' || myRecord?.status === '已验收' || t.status === '已验收';
+        const isWinner =
+          (!!t.winner && (t.winner.username === myRecord?.username || t.winner.username === user.name || t.winner.username.includes('你'))) ||
+          mySub?.status === '已通过' ||
+          myRecord?.status === '已验收';
         const isRejected = !isWinner && (mySub?.status === '已驳回' || myRecord?.status === '已驳回');
         const hasSubmitted = !isWinner && !isRejected && (!!mySub || myRecord?.status === '已提交');
 
@@ -136,12 +139,18 @@ export const WorkspaceTasks: React.FC = () => {
       .sort((a, b) => {
         const myRecordA = (a.takers || []).find(tk => tk.username === user.name || tk.username.includes('你') || tk.username.includes('极客小千'));
         const mySubA = (a.submissions || []).find(s => s.username === user.name || s.username.includes('你') || s.username.includes('极客小千'));
-        const isWinnerA = a.winner?.username === myRecordA?.username || a.winner?.username === user.name || a.winner?.username?.includes('你') || mySubA?.status === '已通过' || myRecordA?.status === '已验收' || a.status === '已验收';
+        const isWinnerA =
+          (!!a.winner && (a.winner.username === myRecordA?.username || a.winner.username === user.name || a.winner.username.includes('你'))) ||
+          mySubA?.status === '已通过' ||
+          myRecordA?.status === '已验收';
         const isFinishedA = a.status === '已结束' || a.status === '已验收' || isWinnerA;
 
         const myRecordB = (b.takers || []).find(tk => tk.username === user.name || tk.username.includes('你') || tk.username.includes('极客小千'));
         const mySubB = (b.submissions || []).find(s => s.username === user.name || s.username.includes('你') || s.username.includes('极客小千'));
-        const isWinnerB = b.winner?.username === myRecordB?.username || b.winner?.username === user.name || b.winner?.username?.includes('你') || mySubB?.status === '已通过' || myRecordB?.status === '已验收' || b.status === '已验收';
+        const isWinnerB =
+          (!!b.winner && (b.winner.username === myRecordB?.username || b.winner.username === user.name || b.winner.username.includes('你'))) ||
+          mySubB?.status === '已通过' ||
+          myRecordB?.status === '已验收';
         const isFinishedB = b.status === '已结束' || b.status === '已验收' || isWinnerB;
 
         // 1. 按照进行中、已结束的顺序排序（进行中排在已结束前面）
@@ -519,9 +528,13 @@ export const WorkspaceTasks: React.FC = () => {
                         {(isAuditing || isRejected) && (
                           <button
                             onClick={() => {
-                              if (window.confirm(`确定要彻底删除任务【${task.title}】吗？删除后后台对应数据也将同步完全删除。`)) {
-                                deleteTask(task.id);
-                              }
+                              requestConfirm({
+                                title: '确认彻底删除任务？',
+                                message: `确定要彻底删除任务【${task.title}】吗？删除后后台对应数据也将同步完全删除。`,
+                                confirmText: '确认删除',
+                                variant: 'danger',
+                                onConfirm: () => deleteTask(task.id)
+                              });
                             }}
                             className="px-3 py-1.5 rounded-md bg-white hover:bg-[#FEF2F2] text-[#991B1B] border border-[#E5C5C5] font-medium transition flex items-center gap-1 cursor-pointer"
                           >
@@ -571,7 +584,10 @@ export const WorkspaceTasks: React.FC = () => {
               {filteredUndertakenTasks.map(task => {
                 const myRecord = (task.takers || []).find(tk => tk.username === user.name || tk.username.includes('你') || tk.username.includes('极客小千'));
                 const mySub = (task.submissions || []).find(s => s.username === user.name || s.username.includes('你') || s.username.includes('极客小千'));
-                const isWinner = task.winner?.username === myRecord?.username || task.winner?.username === user.name || task.winner?.username?.includes('你') || mySub?.status === '已通过' || myRecord?.status === '已验收' || task.status === '已验收';
+                const isWinner =
+                  (!!task.winner && (task.winner.username === myRecord?.username || task.winner.username === user.name || task.winner.username.includes('你'))) ||
+                  mySub?.status === '已通过' ||
+                  myRecord?.status === '已验收';
                 const isFinished = task.status === '已结束' || task.status === '已验收' || isWinner;
                 const isRejected = !isWinner && (mySub?.status === '已驳回' || myRecord?.status === '已驳回');
                 const hasSubmitted = !isWinner && !isRejected && (!!mySub || myRecord?.status === '已提交');

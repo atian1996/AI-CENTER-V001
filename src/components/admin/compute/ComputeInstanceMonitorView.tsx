@@ -39,7 +39,8 @@ export const ComputeInstanceMonitorView: React.FC = () => {
     focusedComputeInstanceId,
     setFocusedComputeInstanceId,
     navigateToComputeOrder,
-    showToast
+    showToast,
+    requestConfirm
   } = useApp();
 
   const [searchTerm, setSearchTerm] = useState('');
@@ -481,9 +482,13 @@ export const ComputeInstanceMonitorView: React.FC = () => {
                             {instance.status === '运行中' && (
                               <button
                                 onClick={() => {
-                                  if (window.confirm(`确定要强制停止关机实例 ${instance.instanceId || instance.id} 吗？`)) {
-                                    stopComputeRunningInstance(instance.id);
-                                  }
+                                  requestConfirm({
+                                    title: '确认强制关机停机？',
+                                    message: `确定要强制停止关机实例 ${instance.instanceId || instance.id} 吗？`,
+                                    confirmText: '确认关机',
+                                    variant: 'warning',
+                                    onConfirm: () => stopComputeRunningInstance(instance.id)
+                                  });
                                 }}
                                 className="p-1.5 bg-slate-800 hover:bg-amber-600 hover:text-white text-amber-400 rounded-lg transition-colors"
                                 title="强制关机停机"
@@ -495,9 +500,13 @@ export const ComputeInstanceMonitorView: React.FC = () => {
                             {/* 强制释放 */}
                             <button
                               onClick={() => {
-                                if (window.confirm(`确定要彻底释放销毁实例 ${instance.instanceId || instance.id} 吗？此操作将同步结清并释放关联订单！`)) {
-                                  releaseComputeRunningInstance(instance.id);
-                                }
+                                requestConfirm({
+                                  title: '确认强制释放销毁实例？',
+                                  message: `确定要彻底释放销毁实例 ${instance.instanceId || instance.id} 吗？此操作将同步结清并释放关联订单！`,
+                                  confirmText: '确认释放',
+                                  variant: 'danger',
+                                  onConfirm: () => releaseComputeRunningInstance(instance.id)
+                                });
                               }}
                               className="p-1.5 bg-slate-800 hover:bg-rose-600 hover:text-white text-rose-400 rounded-lg transition-colors"
                               title="强制释放销毁"
