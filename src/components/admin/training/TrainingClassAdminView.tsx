@@ -616,12 +616,6 @@ export const TrainingClassAdminView: React.FC = () => {
   // 页面三：查看报名（二级用户列表页）
   // =========================================================================
   if (subView === 'enrollments' && viewingClass) {
-    const enrolledCount = Math.max(viewingClass.enrolled, classEnrollments.length);
-    const progressPct = Math.min(
-      100,
-      Math.round((enrolledCount / Math.max(1, viewingClass.capacity)) * 100)
-    );
-
     return (
       <div className="space-y-6 animate-fade-in">
         {/* 顶部面包屑与标题区 */}
@@ -654,31 +648,6 @@ export const TrainingClassAdminView: React.FC = () => {
               <Download className="w-4 h-4" />
               <span>导出报名数据 (Excel)</span>
             </button>
-          </div>
-
-          {/* 招生进度条 */}
-          <div className="pt-3 border-t border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-            <div className="flex items-center gap-3 text-sm">
-              <span className="text-slate-400">招生进度：</span>
-              <span className="font-bold text-white font-mono">
-                已报名 <span className="text-indigo-400">{enrolledCount}</span> 人 / 总名额{' '}
-                <span>{viewingClass.capacity}</span> 人
-              </span>
-              {enrolledCount >= viewingClass.capacity && (
-                <span className="px-2 py-0.5 rounded bg-rose-500/15 text-rose-300 border border-rose-500/30 text-[11px] font-bold">
-                  已满员
-                </span>
-              )}
-            </div>
-
-            <div className="w-full sm:w-64 h-2 rounded-full bg-slate-950 border border-slate-800 overflow-hidden">
-              <div
-                style={{ width: `${progressPct}%` }}
-                className={`h-full transition-all ${
-                  enrolledCount >= viewingClass.capacity ? 'bg-rose-500' : 'bg-indigo-500'
-                }`}
-              />
-            </div>
           </div>
         </div>
 

@@ -410,6 +410,8 @@ interface AppContextType {
   openTrainingClassDetail: (classId: string) => void;
   homeFeaturedCompetitionIds: string[];
   setHomeFeaturedCompetitionIds: React.Dispatch<React.SetStateAction<string[]>>;
+  homeFeaturedClassIds: string[];
+  setHomeFeaturedClassIds: React.Dispatch<React.SetStateAction<string[]>>;
   homeUpcomingClasses: HomeUpcomingClassItem[];
   setHomeUpcomingClasses: React.Dispatch<React.SetStateAction<HomeUpcomingClassItem[]>>;
   opcCommunities: OpcCommunityNode[];
@@ -2827,15 +2829,20 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     );
     setTrainingClassEnrollments((prev) => prev.filter((rec) => !idSet.has(rec.classId)));
     setEnrolledTrainingClassIds((prev) => prev.filter((id) => !idSet.has(id)));
+    setHomeFeaturedClassIds((prev) => prev.filter((id) => !idSet.has(id)));
     showToast(`已删除选中的 ${classIds.length} 个班次，相关报名数据已同步清空。`);
   };
 
-  // 首页第二栏配置（近期热门赛事 ID 列表 + 近期开班计划列表，前后台实时同步）
+  // 首页第二栏配置（近期热门赛事 ID 列表 + 近期开班计划班次 ID 列表，前后台实时同步）
   const [homeFeaturedCompetitionIds, setHomeFeaturedCompetitionIds] = useSyncedStorage<string[]>('xctf_home_featured_comps_v1', [
     'comp-01',
     'comp-04',
     'comp-02'
   ]);
+  const [homeFeaturedClassIds, setHomeFeaturedClassIds] = useSyncedStorage<string[]>(
+    'xctf_home_featured_classes_v1',
+    () => createInitialTrainingClasses().slice(0, 4).map((cls) => cls.id)
+  );
   const [homeUpcomingClasses, setHomeUpcomingClasses] = useSyncedStorage<HomeUpcomingClassItem[]>('xctf_home_upcoming_classes_v1', [
     {
       id: 'home-cls-87',
@@ -4973,6 +4980,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       // 首页第二栏配置前后台同步数据
       homeFeaturedCompetitionIds,
       setHomeFeaturedCompetitionIds,
+      homeFeaturedClassIds,
+      setHomeFeaturedClassIds,
       homeUpcomingClasses,
       setHomeUpcomingClasses,
       // OPC社区前后台同步数据

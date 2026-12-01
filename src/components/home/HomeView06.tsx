@@ -211,6 +211,7 @@ export const HomeView06: React.FC = () => {
     competitions,
     openCompetitionDetail,
     homeFeaturedCompetitionIds,
+    homeFeaturedClassIds,
     trainingClasses,
     openTrainingClassDetail,
     openPostDetailWithOrigin,
@@ -225,11 +226,17 @@ export const HomeView06: React.FC = () => {
       .filter((c): c is CompetitionItem => Boolean(c));
   }, [competitions, homeFeaturedCompetitionIds]);
 
-  // 近期开班计划：直接取「课程培训 -> 培训班次」列表中的前 4 条公开未删除班次
+  // 近期开班计划：实时同步后台「首页配置 -> 近期开班计划配置」中选择的班次及排序
   const displayedUpcomingClasses = useMemo<UpcomingClassDisplayItem[]>(() => {
-    return trainingClasses
-      .filter((cls) => !cls.isDeleted && cls.status !== 'hidden')
-      .slice(0, 4)
+    const classMap = new Map(
+      trainingClasses
+        .filter((cls) => !cls.isDeleted && cls.status !== 'hidden')
+        .map((cls) => [cls.id, cls])
+    );
+
+    return homeFeaturedClassIds
+      .map((id) => classMap.get(id))
+      .filter((cls): cls is NonNullable<typeof cls> => Boolean(cls))
       .map((cls) => {
         const frontendStatus = getFrontendClassStatus(cls);
         const remaining = Math.max(0, cls.capacity - cls.enrolled);
@@ -259,7 +266,7 @@ export const HomeView06: React.FC = () => {
           actionLabel: isUpcoming ? '查看详情' : actionLabel
         };
       });
-  }, [trainingClasses]);
+  }, [trainingClasses, homeFeaturedClassIds]);
 
   // 从 5 个社区板块各挑选 1 条互动量最高的热门帖子，按热度排序（第 1 条为头条大卡，后 4 条为紧凑列表）
   const {

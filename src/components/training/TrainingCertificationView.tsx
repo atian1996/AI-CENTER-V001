@@ -658,14 +658,12 @@ export const TrainingCertificationView: React.FC = () => {
                     const isUpcoming = frontendStatus === '未开始';
                     const isDimmed = isEnded || (frontendStatus === '报名中' && isFull);
 
-                    // 状态标签严格遵循映射规则：未开始 / 报名中 / 已满员 / 已结束
+                    // 状态标签仅展示报名状态：未开始 / 报名中 / 已结束（满员信息由右侧席位区展示）
                     const statusBadge = isUpcoming
                       ? { label: '未开始', className: 'bg-[#FEFCE8] text-[#B7791F]' }
                       : isEnded
                         ? { label: '已结束', className: 'bg-[#F5F5F5] text-[#999999]' }
-                        : isFull
-                          ? { label: '已满员', className: 'bg-[#F1F3F5] text-[#666666]' }
-                          : { label: '报名中', className: 'bg-[#F0F7F4] text-[#2E7D32]' };
+                        : { label: '报名中', className: 'bg-[#F0F7F4] text-[#2E7D32]' };
 
                     return (
                       <article
