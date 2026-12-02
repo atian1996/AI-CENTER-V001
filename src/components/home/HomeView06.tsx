@@ -49,22 +49,21 @@ const FLYWHEEL_ITEMS: FlywheelItem[] = [
 ];
 
 const PARTNER_LOGOS: { name: string; en: string; mark: React.ReactNode }[] = [
+  // 第一排（第一梯队：互联网与云巨头）
   {
-    name: '天数智芯',
-    en: 'ILUVATAR COREX',
+    name: '华为',
+    en: 'HUAWEI',
     mark: (
-      <svg className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
-        <rect x="4" y="4" width="16" height="16" />
-        <path d="M9 9h6v6H9z" fill="currentColor" />
-      </svg>
-    )
-  },
-  {
-    name: '智谱',
-    en: 'ZHIPU AI',
-    mark: (
-      <svg className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
-        <path d="M4 6h16L6 18h14" />
+      <svg className="w-7 h-7 shrink-0" viewBox="0 0 28 28" fill="currentColor" aria-hidden="true">
+        {/* 华为经典八瓣花瓣放射徽标 */}
+        <path d="M13.2 18.8C11.4 13.6 10.6 7.8 12.1 4.2c1.1 3.2 1.6 8.8 1.5 14.6h-.4z" />
+        <path d="M14.8 18.8c1.8-5.2 2.6-11 1.1-14.6-1.1 3.2-1.6 8.8-1.5 14.6h.4z" />
+        <path d="M12.2 19.3C9 15.2 6.8 10.4 7 6.5c2 2.6 3.9 7.4 5.5 12.5l-.3.3z" />
+        <path d="M15.8 19.3c3.2-4.1 5.4-8.9 5.2-12.8-2 2.6-3.9 7.4-5.5 12.5l.3.3z" />
+        <path d="M11.4 20.1C7.3 17.6 4.1 14 3.4 10.6c2.6 1.7 5.7 5.2 8.2 9.1l-.2.4z" />
+        <path d="M16.6 20.1c4.1-2.5 7.3-6.1 8-9.5-2.6 1.7-5.7 5.2-8.2 9.1l.2.4z" />
+        <path d="M11 21.1c-3.9-.6-7.2-2.2-8.6-4.7 2.8.4 6 1.9 8.7 4.2l-.1.5z" />
+        <path d="M17 21.1c3.9-.6 7.2-2.2 8.6-4.7-2.8.4-6 1.9-8.7 4.2l.1.5z" />
       </svg>
     )
   },
@@ -72,17 +71,17 @@ const PARTNER_LOGOS: { name: string; en: string; mark: React.ReactNode }[] = [
     name: '腾讯',
     en: 'TENCENT',
     mark: (
-      <svg className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
-        <path d="M4 7h16M12 7v12" />
-      </svg>
-    )
-  },
-  {
-    name: '字节跳动',
-    en: 'BYTEDANCE',
-    mark: (
-      <svg className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
-        <path d="M5 16V8M10 19V5M15 15V9M20 18V6" />
+      <svg className="w-7 h-7 shrink-0" viewBox="0 0 28 28" fill="none" aria-hidden="true">
+        {/* 腾讯极简斜体律动 T 徽标 */}
+        <path
+          d="M5 7.5h18.5l-1.5 3.4h-6.6L11.8 22H8l3.6-11.1H3.8L5 7.5z"
+          fill="currentColor"
+        />
+        <path
+          d="M17.6 14.2h6.2l-1.1 2.7h-6.2l1.1-2.7z"
+          fill="currentColor"
+          fillOpacity="0.45"
+        />
       </svg>
     )
   },
@@ -90,18 +89,153 @@ const PARTNER_LOGOS: { name: string; en: string; mark: React.ReactNode }[] = [
     name: '阿里云',
     en: 'ALIBABA CLOUD',
     mark: (
-      <svg className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
-        <path d="M7 8H4v8h3M17 8h3v8h-3M8 12h8" />
+      <svg
+        className="w-7 h-7 shrink-0"
+        viewBox="0 0 28 28"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2.3"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        aria-hidden="true"
+      >
+        {/* 阿里云标志性 [-] 括号云徽标 */}
+        <path d="M9.8 7.5H6.5A3 3 0 0 0 3.5 10.5v7a3 3 0 0 0 3 3h3.3" />
+        <path d="M18.2 7.5h3.3a3 3 0 0 1 3 3v7a3 3 0 0 1-3 3h-3.3" />
+        <path d="M9.5 14h9" />
       </svg>
     )
   },
   {
-    name: '华为',
-    en: 'HUAWEI',
+    name: '百度',
+    en: 'BAIDU',
     mark: (
-      <svg className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
-        <circle cx="12" cy="12" r="7" />
-        <path d="M12 3v18M3 12h18" />
+      <svg className="w-7 h-7 shrink-0" viewBox="0 0 28 28" fill="currentColor" aria-hidden="true">
+        {/* 百度标志性熊掌徽标 */}
+        <ellipse cx="6.2" cy="12.2" rx="2.1" ry="2.8" transform="rotate(-18 6.2 12.2)" />
+        <ellipse cx="11.1" cy="7.6" rx="2.1" ry="3" transform="rotate(-8 11.1 7.6)" />
+        <ellipse cx="16.9" cy="7.6" rx="2.1" ry="3" transform="rotate(8 16.9 7.6)" />
+        <ellipse cx="21.8" cy="12.2" rx="2.1" ry="2.8" transform="rotate(18 21.8 12.2)" />
+        <path d="M14 12.6c-3.1 0-5.8 2.4-6.3 5.2-.4 2.1 1.1 3.7 3.2 3.7 1.3 0 2.2-.5 3.1-.5.9 0 1.8.5 3.1.5 2.1 0 3.6-1.6 3.2-3.7-.5-2.8-3.2-5.2-6.3-5.2z" />
+      </svg>
+    )
+  },
+  {
+    name: '字节跳动',
+    en: 'BYTEDANCE',
+    mark: (
+      <svg className="w-7 h-7 shrink-0" viewBox="0 0 28 28" fill="currentColor" aria-hidden="true">
+        {/* 字节跳动标志性四柱斜切律动条 */}
+        <path d="M4.5 9.2l3.2-1.1v11.8l-3.2 1.1V9.2z" />
+        <path d="M10.1 12.6l3.2-1.1v8.8l-3.2 1.1v-8.8z" fillOpacity="0.72" />
+        <path d="M15.7 9.8l3.2-1.1v9.6l-3.2 1.1V9.8z" fillOpacity="0.86" />
+        <path d="M21.3 6.2l3.2-1.1v15.4l-3.2 1.1V6.2z" />
+      </svg>
+    )
+  },
+
+  // 第二排（第二梯队：AI算力、大模型与IT服务）
+  {
+    name: '中兴通讯',
+    en: 'ZTE',
+    mark: (
+      <svg className="w-7 h-7 shrink-0" viewBox="0 0 28 28" fill="none" aria-hidden="true">
+        {/* 中兴通讯几何 ZTE 字标徽记 */}
+        <path
+          d="M3.5 9h6.4L4 18.8h6.4"
+          stroke="currentColor"
+          strokeWidth="2.2"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+        <path
+          d="M12.5 9h5.4M15.2 9v9.8"
+          stroke="currentColor"
+          strokeWidth="2.2"
+          strokeLinecap="round"
+        />
+        <path
+          d="M24.5 9h-4.6v9.8h4.6M19.9 13.9h3.9"
+          stroke="currentColor"
+          strokeWidth="2.2"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+      </svg>
+    )
+  },
+  {
+    name: '智谱',
+    en: 'ZHIPU AI',
+    mark: (
+      <svg className="w-7 h-7 shrink-0" viewBox="0 0 28 28" fill="none" aria-hidden="true">
+        {/* 智谱几何折带 Z 与 AI 节点徽标 */}
+        <path
+          d="M5.5 7.5h15.5l-12.5 13h14"
+          stroke="currentColor"
+          strokeWidth="2.4"
+          strokeLinecap="square"
+          strokeLinejoin="miter"
+        />
+        <rect x="19.5" y="12.5" width="3.2" height="3.2" fill="currentColor" />
+      </svg>
+    )
+  },
+  {
+    name: '天数智芯',
+    en: 'ILUVATAR COREX',
+    mark: (
+      <svg
+        className="w-7 h-7 shrink-0"
+        viewBox="0 0 28 28"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.9"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        aria-hidden="true"
+      >
+        {/* 天数智芯 GPGPU 算力芯片内核徽标 */}
+        <rect x="7" y="7" width="14" height="14" rx="2" />
+        <rect x="10.8" y="10.8" width="6.4" height="6.4" fill="currentColor" stroke="none" />
+        <path d="M10.5 3.5v3.5M14 3.5v3.5M17.5 3.5v3.5" />
+        <path d="M10.5 21v3.5M14 21v3.5M17.5 21v3.5" />
+        <path d="M3.5 10.5h3.5M3.5 14h3.5M3.5 17.5h3.5" />
+        <path d="M21 10.5h3.5M21 14h3.5M21 17.5h3.5" />
+      </svg>
+    )
+  },
+  {
+    name: '沐曦',
+    en: 'METAX',
+    mark: (
+      <svg className="w-7 h-7 shrink-0" viewBox="0 0 28 28" fill="currentColor" aria-hidden="true">
+        {/* 沐曦 MetaX 双翼交错 X 算力徽标 */}
+        <path d="M5 6.5h4.2l4.8 6.4-2.1 2.8L5 6.5z" />
+        <path d="M23 6.5h-4.2l-9.6 12.8L11.3 22 23 6.5z" />
+        <path d="M16.1 15.1l2.1-2.8L23 21.5h-4.2l-2.7-6.4z" fillOpacity="0.65" />
+        <path d="M5 21.5h4.2l2.1-2.8-2.1-2.8L5 21.5z" fillOpacity="0.65" />
+      </svg>
+    )
+  },
+  {
+    name: '软通动力',
+    en: 'ISOFTSTONE',
+    mark: (
+      <svg className="w-7 h-7 shrink-0" viewBox="0 0 28 28" fill="none" aria-hidden="true">
+        {/* 软通动力六角晶石与交织 S 徽标 */}
+        <polygon
+          points="14,3.5 23,8.7 23,19.3 14,24.5 5,19.3 5,8.7"
+          stroke="currentColor"
+          strokeWidth="2"
+          strokeLinejoin="round"
+        />
+        <path
+          d="M17.6 10.4c-.9-.9-2.2-1.3-3.6-1.3-2.1 0-3.5 1.1-3.5 2.5 0 1.6 1.5 2.1 3.7 2.5 2.2.4 3.6 1.1 3.6 2.7 0 1.6-1.5 2.6-3.8 2.6-1.6 0-3-.5-3.9-1.5"
+          stroke="currentColor"
+          strokeWidth="2"
+          strokeLinecap="round"
+        />
       </svg>
     )
   }
@@ -630,8 +764,8 @@ export const HomeView06: React.FC = () => {
           {
             y: 0,
             opacity: 0.4,
-            duration: 0.8,
-            stagger: 0.1,
+            duration: 0.75,
+            stagger: 0.06,
             ease: 'power2.out',
             delay: 0.25,
             clearProps: 'opacity,transform'
@@ -881,29 +1015,29 @@ export const HomeView06: React.FC = () => {
           </div>
         </div>
 
-        {/* 3. 底部合作厂商墙 (Bottom 20%, 垂直靠下居中对齐，留出 40px 底部安全边距) */}
+        {/* 3. 底部合作厂商墙 (Bottom 20%, 两行十家每行五个，垂直靠下居中对齐，留出 44px 底部安全边距) */}
         <div
           ref={heroLogosRef}
-          className="relative z-10 w-full max-w-[1280px] mx-auto px-6 sm:px-8 flex-1 flex flex-col justify-end pb-[40px] mt-[40px]"
+          className="relative z-10 w-full max-w-[1280px] mx-auto px-6 sm:px-8 flex-1 flex flex-col justify-end pb-[44px] mt-[36px]"
         >
           {/* 顶部过渡语 */}
-          <div className="text-center text-[12px] font-medium text-[#999999] tracking-[4px] mb-7">
+          <div className="text-center text-[12px] font-medium text-[#999999] tracking-[4px] mb-8">
             // 携手全球顶尖 AI 生态伙伴
           </div>
 
-          {/* Logo 展示区：横向一行等距排列，初始透明度 0.4，悬浮平滑过渡到 1 */}
-          <div className="w-full flex flex-wrap items-center justify-between gap-6 sm:gap-10">
+          {/* Logo 展示区：两行展示、每行 5 个，初始透明度 0.4，悬浮平滑过渡到 1 */}
+          <div className="w-full grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-x-6 gap-y-7 items-center">
             {PARTNER_LOGOS.map((partner) => (
               <div
                 key={partner.name}
-                className="partner-logo-item flex items-center gap-2.5 text-[#1a1a1a] opacity-40 hover:opacity-100 transition-opacity duration-300 select-none cursor-default"
+                className="partner-logo-item flex items-center justify-center gap-3 text-[#1a1a1a] opacity-40 hover:opacity-100 transition-opacity duration-300 select-none cursor-default py-1"
               >
                 {partner.mark}
-                <div className="flex items-baseline gap-1.5">
-                  <span className="text-[16px] font-semibold tracking-tight">
+                <div className="flex flex-col items-start min-w-0">
+                  <span className="text-[18px] font-semibold tracking-tight leading-tight whitespace-nowrap">
                     {partner.name}
                   </span>
-                  <span className="hidden xl:inline text-[10px] font-mono tracking-widest uppercase">
+                  <span className="text-[10.5px] font-mono tracking-[0.12em] uppercase leading-none mt-1 opacity-75 whitespace-nowrap">
                     {partner.en}
                   </span>
                 </div>
