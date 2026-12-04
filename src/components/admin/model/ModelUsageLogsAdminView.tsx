@@ -15,11 +15,9 @@ import {
   ChevronRight,
   ChevronsLeft,
   ChevronsRight,
-  ChevronsUpDown,
   ChevronUp,
   Copy,
   Crown,
-  Download,
   Eye,
   EyeOff,
   GitBranch,
@@ -43,8 +41,7 @@ type AdminLogColKey =
   | 'stream'
   | 'tokens'
   | 'cost'
-  | 'latency'
-  | 'detail';
+  | 'latency';
 
 const ADMIN_LOG_COLUMNS: { key: AdminLogColKey; label: string; adminAllOnly?: boolean }[] = [
   { key: 'channel', label: '渠道', adminAllOnly: true },
@@ -54,8 +51,7 @@ const ADMIN_LOG_COLUMNS: { key: AdminLogColKey; label: string; adminAllOnly?: bo
   { key: 'stream', label: '流' },
   { key: 'tokens', label: 'Token' },
   { key: 'cost', label: '费用' },
-  { key: 'latency', label: '耗时' },
-  { key: 'detail', label: '详情' }
+  { key: 'latency', label: '耗时' }
 ];
 
 const DEFAULT_ADMIN_VISIBLE_COLS: Record<AdminLogColKey, boolean> = {
@@ -66,26 +62,10 @@ const DEFAULT_ADMIN_VISIBLE_COLS: Record<AdminLogColKey, boolean> = {
   stream: true,
   tokens: true,
   cost: true,
-  latency: true,
-  detail: true
+  latency: true
 };
 
 const ADMIN_VISIBLE_COLS_KEY = 'xctf_admin_usage_log_visible_cols_v1';
-
-const LOG_TYPE_OPTIONS: {
-  value: 'all' | UsageLogType;
-  label: string;
-  deprecated?: boolean;
-}[] = [
-  { value: 'all', label: '所有类型' },
-  { value: 'topup', label: '充值' },
-  { value: 'consume', label: '消耗' },
-  { value: 'manage', label: '管理', deprecated: true },
-  { value: 'system', label: '系统' },
-  { value: 'error', label: '错误' },
-  { value: 'refund', label: '退款' },
-  { value: 'login', label: '登录', deprecated: true }
-];
 
 const TYPE_DISPLAY: Record<UsageLogType, { label: string; colorClass: string; badgeClass: string }> =
   {
@@ -127,7 +107,6 @@ const TYPE_DISPLAY: Record<UsageLogType, { label: string; colorClass: string; ba
   };
 
 const PAGE_SIZE_OPTIONS = [10, 20, 30, 50, 100];
-const MAX_EXPORT_SPAN_DAYS = 365;
 const CURRENT_ADMIN_USERNAME = 'root';
 
 const pad2 = (n: number) => String(n).padStart(2, '0');
@@ -187,7 +166,6 @@ interface AdminFilterSnapshot {
   start: string;
   end: string;
   model: string;
-  type: 'all' | UsageLogType;
   tokenName: string;
   userName: string;
   channelId: string;
@@ -885,141 +863,6 @@ const AdminLogDetailModal: React.FC<AdminLogDetailModalProps> = ({
 };
 
 // ==========================================
-// 管理员导出日志弹窗
-// ==========================================
-interface AdminExportModalProps {
-  open: boolean;
-  defaultStart: string;
-  defaultEnd: string;
-  includeAdminCols: boolean;
-  activeFilterSummary: string[];
-  onClose: () => void;
-  onExport: (startMs: number, endMs: number) => void;
-}
-
-const AdminExportLogsModal: React.FC<AdminExportModalProps> = ({
-  open,
-  defaultStart,
-  defaultEnd,
-  includeAdminCols,
-  activeFilterSummary,
-  onClose,
-  onExport
-}) => {
-  const [startVal, setStartVal] = useState(defaultStart);
-  const [endVal, setEndVal] = useState(defaultEnd);
-
-  useEffect(() => {
-    if (open) {
-      setStartVal(defaultStart);
-      setEndVal(defaultEnd);
-    }
-  }, [open, defaultStart, defaultEnd]);
-
-  if (!open) return null;
-
-  const startMs = startVal ? new Date(startVal).getTime() : NaN;
-  const endMs = endVal ? new Date(endVal).getTime() : NaN;
-
-  let errorMsg: string | null = null;
-  if (!startVal || !endVal || Number.isNaN(startMs) || Number.isNaN(endMs)) {
-    errorMsg = '请同时设置完整的起始时间与结束时间';
-  } else if (endMs <= startMs) {
-    errorMsg = '结束时间必须晚于开始时间';
-  } else if (endMs - startMs > MAX_EXPORT_SPAN_DAYS * 24 * 60 * 60 * 1000) {
-    errorMsg = `时间跨度不能超过 ${MAX_EXPORT_SPAN_DAYS} 天`;
-  }
-
-  return (
-    <div
-      className="fixed inset-0 z-50 bg-black/70 backdrop-blur-xs flex items-center justify-center p-4"
-      onClick={onClose}
-    >
-      <div
-        onClick={e => e.stopPropagation()}
-        className="w-full max-w-[460px] bg-slate-900 rounded-2xl border border-slate-800 shadow-2xl overflow-hidden text-slate-100"
-      >
-        <div className="px-6 py-4 border-b border-slate-800 bg-slate-950/60 flex items-start justify-between gap-3">
-          <div>
-            <h3 className="text-base font-bold text-white">导出使用日志</h3>
-            <p className="text-xs text-slate-400 mt-0.5">
-              导出为 CSV 文件（按时间倒序{includeAdminCols ? '，含用户与渠道列' : ''}
-              ，「隐藏」模式不影响导出原文）
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="p-1 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 cursor-pointer"
-          >
-            <X className="w-4 h-4" />
-          </button>
-        </div>
-
-        <div className="p-6 space-y-4 text-xs">
-          <div className="space-y-1.5">
-            <label className="block font-semibold text-slate-300">起始时间</label>
-            <input
-              type="datetime-local"
-              step="1"
-              value={startVal}
-              onChange={e => setStartVal(e.target.value)}
-              className="w-full h-9 px-3 rounded-xl bg-slate-950 border border-slate-700 text-xs font-mono tabular-nums text-slate-100 outline-none focus:border-indigo-500"
-            />
-          </div>
-
-          <div className="space-y-1.5">
-            <label className="block font-semibold text-slate-300">结束时间</label>
-            <input
-              type="datetime-local"
-              step="1"
-              value={endVal}
-              onChange={e => setEndVal(e.target.value)}
-              className="w-full h-9 px-3 rounded-xl bg-slate-950 border border-slate-700 text-xs font-mono tabular-nums text-slate-100 outline-none focus:border-indigo-500"
-            />
-          </div>
-
-          {errorMsg && (
-            <div className="px-3.5 py-2.5 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-300 text-xs flex items-center gap-2">
-              <AlertCircle className="w-4 h-4 shrink-0" />
-              <span>{errorMsg}</span>
-            </div>
-          )}
-
-          {activeFilterSummary.length > 0 && (
-            <div className="p-3 rounded-xl bg-slate-950/80 border border-slate-800 text-xs text-slate-400 space-y-1">
-              <div className="font-semibold text-slate-300">当前生效的附加筛选条件将同步应用：</div>
-              <div>{activeFilterSummary.join(' · ')}</div>
-            </div>
-          )}
-        </div>
-
-        <div className="px-6 py-3.5 border-t border-slate-800 bg-slate-950/60 flex items-center justify-end gap-2">
-          <button
-            type="button"
-            onClick={onClose}
-            className="h-8 px-4 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-300 text-xs font-medium cursor-pointer"
-          >
-            取消
-          </button>
-          <button
-            type="button"
-            disabled={Boolean(errorMsg)}
-            onClick={() => {
-              if (!errorMsg) onExport(startMs, endMs);
-            }}
-            className="h-8 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-500 disabled:opacity-45 disabled:cursor-not-allowed text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
-          >
-            <Download className="w-3.5 h-3.5" />
-            <span>导出 CSV</span>
-          </button>
-        </div>
-      </div>
-    </div>
-  );
-};
-
-// ==========================================
 // 后台模型管理 -> 使用日志 主视图
 // ==========================================
 export const ModelUsageLogsAdminView: React.FC = () => {
@@ -1037,7 +880,6 @@ export const ModelUsageLogsAdminView: React.FC = () => {
       start: def.start,
       end: def.end,
       model: '',
-      type: 'all',
       tokenName: '',
       userName: '',
       channelId: '',
@@ -1052,7 +894,6 @@ export const ModelUsageLogsAdminView: React.FC = () => {
       start: def.start,
       end: def.end,
       model: '',
-      type: 'all',
       tokenName: '',
       userName: '',
       channelId: '',
@@ -1067,14 +908,25 @@ export const ModelUsageLogsAdminView: React.FC = () => {
   const [datePopoverOpen, setDatePopoverOpen] = useState(false);
   const [tempStart, setTempStart] = useState(draft.start);
   const [tempEnd, setTempEnd] = useState(draft.end);
-  const [typeMenuOpen, setTypeMenuOpen] = useState(false);
   const [viewMenuOpen, setViewMenuOpen] = useState(false);
   const [modelInfoPopoverId, setModelInfoPopoverId] = useState<string | null>(null);
 
   const [visibleCols, setVisibleCols] = useState<Record<AdminLogColKey, boolean>>(() => {
     try {
       const saved = window.localStorage.getItem(ADMIN_VISIBLE_COLS_KEY);
-      if (saved) return { ...DEFAULT_ADMIN_VISIBLE_COLS, ...JSON.parse(saved) };
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        return {
+          channel: parsed.channel ?? DEFAULT_ADMIN_VISIBLE_COLS.channel,
+          user: parsed.user ?? DEFAULT_ADMIN_VISIBLE_COLS.user,
+          token: parsed.token ?? DEFAULT_ADMIN_VISIBLE_COLS.token,
+          model: parsed.model ?? DEFAULT_ADMIN_VISIBLE_COLS.model,
+          stream: parsed.stream ?? DEFAULT_ADMIN_VISIBLE_COLS.stream,
+          tokens: parsed.tokens ?? DEFAULT_ADMIN_VISIBLE_COLS.tokens,
+          cost: parsed.cost ?? DEFAULT_ADMIN_VISIBLE_COLS.cost,
+          latency: parsed.latency ?? DEFAULT_ADMIN_VISIBLE_COLS.latency
+        };
+      }
     } catch {
       // ignore
     }
@@ -1088,11 +940,8 @@ export const ModelUsageLogsAdminView: React.FC = () => {
   const [userInfoLog, setUserInfoLog] = useState<UsageLogItem | null>(null);
   const [retryChainLog, setRetryChainLog] = useState<UsageLogItem | null>(null);
   const [affinityLog, setAffinityLog] = useState<UsageLogItem | null>(null);
-  const [exportOpen, setExportOpen] = useState(false);
-  const [isExporting, setIsExporting] = useState(false);
 
   const dateRef = useRef<HTMLDivElement>(null);
-  const typeRef = useRef<HTMLDivElement>(null);
   const viewRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -1107,7 +956,6 @@ export const ModelUsageLogsAdminView: React.FC = () => {
     const onMouseDown = (e: MouseEvent) => {
       const t = e.target as HTMLElement;
       if (dateRef.current && !dateRef.current.contains(t)) setDatePopoverOpen(false);
-      if (typeRef.current && !typeRef.current.contains(t)) setTypeMenuOpen(false);
       if (viewRef.current && !viewRef.current.contains(t)) setViewMenuOpen(false);
       if (!t.closest('[data-admin-model-popover]')) setModelInfoPopoverId(null);
     };
@@ -1133,14 +981,12 @@ export const ModelUsageLogsAdminView: React.FC = () => {
   const hasExtraFilter = useMemo(() => {
     return Boolean(
       draft.model.trim() ||
-        draft.type !== 'all' ||
         draft.tokenName.trim() ||
         (isAllScope && draft.userName.trim()) ||
         (isAllScope && draft.channelId.trim()) ||
         draft.requestId.trim() ||
         draft.upstreamRequestId.trim() ||
         applied.model.trim() ||
-        applied.type !== 'all' ||
         applied.tokenName.trim() ||
         (isAllScope && applied.userName.trim()) ||
         (isAllScope && applied.channelId.trim()) ||
@@ -1185,7 +1031,6 @@ export const ModelUsageLogsAdminView: React.FC = () => {
       start: def.start,
       end: def.end,
       model: '',
-      type: 'all',
       tokenName: '',
       userName: '',
       channelId: '',
@@ -1253,7 +1098,6 @@ export const ModelUsageLogsAdminView: React.FC = () => {
         const logMs = new Date(log.createdAt.replace(' ', 'T')).getTime();
         if (Number.isFinite(startMs) && logMs < startMs) return false;
         if (Number.isFinite(endMs) && logMs > endMs) return false;
-        if (applied.type !== 'all' && log.type !== applied.type) return false;
         if (applied.model.trim() && !matchWildcardQuery(log.model, applied.model)) return false;
         if (applied.tokenName.trim() && (log.tokenName || '') !== applied.tokenName.trim()) {
           return false;
@@ -1348,162 +1192,12 @@ export const ModelUsageLogsAdminView: React.FC = () => {
   );
 
   const visibleColCount = useMemo(() => {
-    let count = 1; // 时间列不可隐藏
+    let count = 2; // 时间列与操作列不可隐藏
     for (const col of activeColumnsForMenu) {
       if (visibleCols[col.key]) count++;
     }
     return count;
   }, [activeColumnsForMenu, visibleCols]);
-
-  const handleExportCsv = (exportStartMs: number, exportEndMs: number) => {
-    if (isExporting) {
-      showToast('已有一个日志导出正在进行，请等它完成后再试。');
-      return;
-    }
-    setIsExporting(true);
-
-    const rowsToExport = scopedLogs
-      .filter(log => {
-        const ms = new Date(log.createdAt.replace(' ', 'T')).getTime();
-        if (ms < exportStartMs || ms > exportEndMs) return false;
-        if (applied.type !== 'all' && log.type !== applied.type) return false;
-        if (applied.model.trim() && !matchWildcardQuery(log.model, applied.model)) return false;
-        if (applied.tokenName.trim() && (log.tokenName || '') !== applied.tokenName.trim()) {
-          return false;
-        }
-        if (
-          isAllScope &&
-          applied.userName.trim() &&
-          !matchWildcardQuery(log.userName, applied.userName)
-        ) {
-          return false;
-        }
-        if (
-          isAllScope &&
-          applied.channelId.trim() &&
-          String(log.channelId ?? '') !== applied.channelId.trim()
-        ) {
-          return false;
-        }
-        if (applied.requestId.trim() && (log.requestId || '') !== applied.requestId.trim()) {
-          return false;
-        }
-        if (
-          applied.upstreamRequestId.trim() &&
-          (log.upstreamRequestId || '') !== applied.upstreamRequestId.trim()
-        ) {
-          return false;
-        }
-        return true;
-      })
-      .sort(
-        (a, b) =>
-          new Date(b.createdAt.replace(' ', 'T')).getTime() -
-          new Date(a.createdAt.replace(' ', 'T')).getTime()
-      );
-
-    const headers = isAllScope
-      ? [
-          '时间',
-          '类型',
-          '渠道',
-          '用户',
-          '令牌',
-          '模型',
-          '流',
-          '输入 Token',
-          '输出 Token',
-          '缓存读取',
-          '缓存写入',
-          '费用',
-          '耗时',
-          'IP',
-          '请求 ID',
-          '详情'
-        ]
-      : [
-          '时间',
-          '类型',
-          '令牌',
-          '模型',
-          '流',
-          '输入 Token',
-          '输出 Token',
-          '缓存读取',
-          '缓存写入',
-          '费用',
-          '耗时',
-          'IP',
-          '请求 ID',
-          '详情'
-        ];
-
-    const escapeCsv = (val: string | number | undefined) => {
-      const s = val === undefined || val === null ? '' : String(val);
-      return `"${s.replace(/"/g, '""')}"`;
-    };
-
-    const csvLines = [
-      headers.map(escapeCsv).join(','),
-      ...rowsToExport.map(log => {
-        const channelStr =
-          log.channelId !== undefined ? `#${log.channelId} ${log.channelName || ''}`.trim() : '';
-        const baseCells = [
-          log.createdAt,
-          TYPE_DISPLAY[log.type].label,
-          ...(isAllScope ? [channelStr, log.userName || ''] : []),
-          log.tokenName || '',
-          log.model || '',
-          log.streamMode || '',
-          log.inputTokens ?? '',
-          log.outputTokens ?? '',
-          log.cacheReadTokens ?? '',
-          log.cacheWriteTokens ?? '',
-          log.cost !== undefined ? formatUsdCost(log.cost) : '',
-          log.latencySec !== undefined ? `${log.latencySec}s` : '',
-          log.ipAddress || '',
-          log.requestId || '',
-          log.summary
-        ];
-        return baseCells.map(escapeCsv).join(',');
-      })
-    ];
-
-    const fmtDatePart = (ms: number) => {
-      const d = new Date(ms);
-      return `${d.getFullYear()}${pad2(d.getMonth() + 1)}${pad2(d.getDate())}`;
-    };
-
-    const filename = `usage-logs-${fmtDatePart(exportStartMs)}-${fmtDatePart(exportEndMs)}.csv`;
-    const blob = new Blob(['\uFEFF' + csvLines.join('\n')], {
-      type: 'text/csv;charset=utf-8;'
-    });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = filename;
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    URL.revokeObjectURL(url);
-
-    setIsExporting(false);
-    setExportOpen(false);
-    showToast(`已导出 ${rowsToExport.length} 条使用日志（${filename}）`);
-  };
-
-  const activeFilterSummary = useMemo(() => {
-    const items: string[] = [];
-    items.push(`范围：${isAllScope ? '全部用户' : '仅自己'}`);
-    if (applied.model.trim()) items.push(`模型：${applied.model.trim()}`);
-    if (applied.type !== 'all') items.push(`类型：${TYPE_DISPLAY[applied.type].label}`);
-    if (applied.tokenName.trim()) items.push(`令牌：${applied.tokenName.trim()}`);
-    if (isAllScope && applied.userName.trim()) items.push(`用户：${applied.userName.trim()}`);
-    if (isAllScope && applied.channelId.trim()) items.push(`渠道 ID：#${applied.channelId.trim()}`);
-    if (applied.requestId.trim()) items.push(`请求 ID：${applied.requestId.trim()}`);
-    if (applied.upstreamRequestId.trim()) items.push(`上游 ID：${applied.upstreamRequestId.trim()}`);
-    return items;
-  }, [applied, isAllScope]);
 
   const handleInputKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (e.key === 'Enter') {
@@ -1650,51 +1344,6 @@ export const ModelUsageLogsAdminView: React.FC = () => {
             title="默认按名称匹配；模糊查找可在关键词前后加 %，如 %gpt%"
             className="h-9 flex-1 min-w-[160px] max-w-[230px] px-3 rounded-xl bg-slate-950/90 border border-slate-700/80 text-xs text-slate-100 placeholder:text-slate-500 outline-none focus:border-indigo-500 transition"
           />
-
-          {/* 类型下拉单选 */}
-          <div className="relative flex-1 min-w-[140px] max-w-[180px]" ref={typeRef}>
-            <button
-              type="button"
-              onClick={() => setTypeMenuOpen(v => !v)}
-              className="w-full h-9 px-3 rounded-xl bg-slate-950/90 border border-slate-700/80 hover:border-indigo-500 text-xs text-slate-100 flex items-center justify-between gap-2 transition cursor-pointer"
-            >
-              <span className="truncate">
-                {LOG_TYPE_OPTIONS.find(o => o.value === draft.type)?.label || '所有类型'}
-              </span>
-              <ChevronsUpDown className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-            </button>
-
-            {typeMenuOpen && (
-              <div className="absolute right-0 left-0 mt-1 z-40 bg-slate-900 rounded-xl border border-slate-700 shadow-2xl py-1">
-                {LOG_TYPE_OPTIONS.map(opt => {
-                  const active = draft.type === opt.value;
-                  return (
-                    <button
-                      key={opt.value}
-                      type="button"
-                      onClick={() => {
-                        setDraft(prev => ({ ...prev, type: opt.value }));
-                        setTypeMenuOpen(false);
-                      }}
-                      className={`w-full px-3 py-1.5 text-left text-xs flex items-center justify-between hover:bg-slate-800 transition cursor-pointer ${
-                        active ? 'bg-slate-800/80 font-semibold text-white' : 'text-slate-300'
-                      }`}
-                    >
-                      <span className="inline-flex items-center gap-1.5">
-                        <span>{opt.label}</span>
-                        {opt.deprecated && (
-                          <span className="px-1.5 py-0.2 rounded bg-slate-800 text-slate-500 text-[10px]">
-                            已弃用
-                          </span>
-                        )}
-                      </span>
-                      {active && <Check className="w-3.5 h-3.5 text-indigo-400" />}
-                    </button>
-                  );
-                })}
-              </div>
-            )}
-          </div>
 
           {/* 展开 / 收起第二行筛选项 */}
           <button
@@ -1859,16 +1508,6 @@ export const ModelUsageLogsAdminView: React.FC = () => {
               )}
             </div>
 
-            {/* 导出 */}
-            <button
-              type="button"
-              onClick={() => setExportOpen(true)}
-              className="h-8 px-3 rounded-xl bg-slate-950 border border-slate-800 hover:border-slate-700 text-xs text-slate-300 hover:text-white font-medium inline-flex items-center gap-1.5 transition cursor-pointer whitespace-nowrap"
-            >
-              <Download className="w-3.5 h-3.5" />
-              <span>导出</span>
-            </button>
-
             {/* 搜索 */}
             <button
               type="button"
@@ -1913,9 +1552,7 @@ export const ModelUsageLogsAdminView: React.FC = () => {
                 {visibleCols.latency && (
                   <th className="py-3.5 px-3 whitespace-nowrap min-w-[105px]">耗时</th>
                 )}
-                {visibleCols.detail && (
-                  <th className="py-3.5 px-4 whitespace-nowrap min-w-[180px]">详情</th>
-                )}
+                <th className="py-3.5 px-4 whitespace-nowrap text-right min-w-[84px]">操作</th>
               </tr>
             </thead>
 
@@ -2295,23 +1932,16 @@ export const ModelUsageLogsAdminView: React.FC = () => {
                         </td>
                       )}
 
-                      {/* 10. 详情 */}
-                      {visibleCols.detail && (
-                        <td className="py-3.5 px-4 align-middle">
-                          <button
-                            type="button"
-                            onClick={() => setDetailLog(log)}
-                            className="text-left inline-flex items-center gap-1 text-xs text-slate-300 hover:text-indigo-300 hover:underline transition cursor-pointer max-w-[230px]"
-                          >
-                            <span className="truncate">{log.summary}</span>
-                            {log.extraSummaryCount && log.extraSummaryCount > 0 && (
-                              <span className="text-[11px] font-mono text-slate-500 shrink-0">
-                                +{log.extraSummaryCount}
-                              </span>
-                            )}
-                          </button>
-                        </td>
-                      )}
+                      {/* 10. 操作 */}
+                      <td className="py-3.5 px-4 align-middle whitespace-nowrap text-right">
+                        <button
+                          type="button"
+                          onClick={() => setDetailLog(log)}
+                          className="h-7 px-3 rounded-lg bg-slate-950 hover:bg-indigo-600/20 border border-slate-700/80 hover:border-indigo-500/60 text-xs font-medium text-indigo-300 hover:text-indigo-200 inline-flex items-center justify-center transition cursor-pointer"
+                        >
+                          详情
+                        </button>
+                      </td>
                     </tr>
                   );
                 })
@@ -2635,17 +2265,6 @@ export const ModelUsageLogsAdminView: React.FC = () => {
           </div>
         </div>
       )}
-
-      {/* ================= 导出日志弹窗 ================= */}
-      <AdminExportLogsModal
-        open={exportOpen}
-        defaultStart={applied.start}
-        defaultEnd={applied.end}
-        includeAdminCols={isAllScope}
-        activeFilterSummary={activeFilterSummary}
-        onClose={() => setExportOpen(false)}
-        onExport={handleExportCsv}
-      />
     </div>
   );
 };

@@ -3,6 +3,8 @@ import Markdown from 'react-markdown';
 import { ModelItem } from '../../types';
 import {
   MODEL_TYPE_LABELS,
+  formatModelContextWindow,
+  formatTokenCount,
   inferModelType,
   normalizeVendorDisplay
 } from '../admin/model/modelPricingUtils';
@@ -117,7 +119,7 @@ main();`;
   };
 
   const handleCopyMarkdown = () => {
-    const contextStr = model.contextLength ? `\n- **Context**: ${model.contextLength}` : '';
+    const contextStr = model.contextLength ? `\n- **Context**: ${formatModelContextWindow(model)}` : '';
     const md = `### ${model.vendor}: ${model.name}\n- **Model ID**: \`${modelCode}\`${contextStr}\n- **Input Price**: ${model.priceInput}\n- **Output Price**: ${model.priceOutput}`;
     navigator.clipboard.writeText(md);
     setCopiedMarkdown(true);
@@ -173,9 +175,14 @@ main();`;
             <div className="flex flex-wrap items-center gap-2 pt-0.5">
               {model.contextLength && (
                 <span className="px-2.5 py-0.5 rounded-lg text-[11px] font-bold bg-indigo-50 text-indigo-700 border border-indigo-100 font-mono">
-                  上下文窗口 {model.contextLength}
+                  上下文窗口 {formatModelContextWindow(model)}
                 </span>
               )}
+              {model.maxOutputTokens ? (
+                <span className="px-2.5 py-0.5 rounded-lg text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-100 font-mono">
+                  最大输出 {formatTokenCount(model.maxOutputTokens)}
+                </span>
+              ) : null}
               <span className="px-2.5 py-0.5 rounded-lg text-[11px] font-bold bg-slate-100 text-slate-600 border border-slate-200">
                 {(model.inputModalities || ['文本']).map(m => (m === '图像' ? '图片' : m)).join('、')} → {(model.outputModalities || ['文本']).map(m => (m === '图像' ? '图片' : m)).join('、')}
               </span>
@@ -269,7 +276,7 @@ main();`;
                   {model.contextLength && (
                     <div className="p-3 rounded-xl bg-slate-50 border border-slate-100">
                       <div className="text-[10px] text-slate-400 mb-0.5">上下文长度</div>
-                      <div className="font-extrabold font-mono text-slate-900 text-xs">{model.contextLength}</div>
+                      <div className="font-extrabold font-mono text-slate-900 text-xs">{formatModelContextWindow(model)}</div>
                     </div>
                   )}
                   <div className="p-3 rounded-xl bg-slate-50 border border-slate-100">

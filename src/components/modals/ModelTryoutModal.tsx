@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useApp } from '../../context/AppContext';
 import { ModelItem } from '../../types';
+import { formatModelContextWindow } from '../admin/model/modelPricingUtils';
 import { 
   X, 
   Send, 
@@ -520,7 +521,7 @@ export const ModelTryoutModal: React.FC = () => {
                   <div className="bg-white rounded-2xl border border-slate-200/80 overflow-hidden text-xs divide-y divide-slate-100">
                     <div className="p-3 flex justify-between items-center">
                       <span className="text-slate-400 font-medium">上下文</span>
-                      <span className="font-extrabold font-mono text-slate-900">{currentModel.contextLength}</span>
+                      <span className="font-extrabold font-mono text-slate-900">{formatModelContextWindow(currentModel)}</span>
                     </div>
                     <div className="p-3 flex justify-between items-center">
                       <span className="text-slate-400 font-medium">协议</span>

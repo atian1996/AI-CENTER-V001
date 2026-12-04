@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useApp } from '../../context/AppContext';
 import { Cpu, X, Scale, ArrowRight, CheckCircle2 } from 'lucide-react';
+import { formatModelContextWindow } from '../admin/model/modelPricingUtils';
 
 export const ModelCompareBar: React.FC = () => {
   const { selectedCompareModels, toggleCompareModel, clearCompareModels } = useApp();
@@ -105,7 +106,7 @@ export const ModelCompareBar: React.FC = () => {
                   <tr>
                     <td className="p-4 font-bold text-slate-600">上下文窗口 (Context)</td>
                     {selectedCompareModels.map(m => (
-                      <td key={m.id} className="p-4 font-mono font-extrabold text-indigo-600 text-xs">{m.contextLength}</td>
+                      <td key={m.id} className="p-4 font-mono font-extrabold text-indigo-600 text-xs">{formatModelContextWindow(m)}</td>
                     ))}
                   </tr>
                   <tr>

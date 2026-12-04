@@ -25,6 +25,8 @@ import {
   MODALITY_LABELS,
   MODEL_TYPE_LABELS,
   MODEL_TYPE_OPTIONS,
+  formatModelContextWindow,
+  formatTokenCount,
   inferModelType,
   normalizeVendorDisplay,
   renderUnitPreview
@@ -469,11 +471,11 @@ export const ModelListAdminView: React.FC = () => {
                       {/* 上下文窗口 */}
                       <td className="py-3.5 px-3 whitespace-nowrap">
                         <div className="font-mono font-bold text-slate-200 text-xs">
-                          {model.contextLength || '—'}
+                          {formatModelContextWindow(model)}
                         </div>
                         {model.maxOutputTokens ? (
                           <div className="text-[10px] text-slate-500 font-mono mt-0.5">
-                            最大输出 {model.maxOutputTokens.toLocaleString()}
+                            最大输出 {formatTokenCount(model.maxOutputTokens)}
                           </div>
                         ) : null}
                       </td>

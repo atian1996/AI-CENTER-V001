@@ -5,8 +5,10 @@ import { ModelDetail } from './ModelDetail';
 import {
   MODEL_TYPE_LABELS,
   MODEL_TYPE_OPTIONS,
+  formatModelContextWindow,
   inferModelType,
   normalizeVendorDisplay,
+  parseContextWindowTokens,
   priceUnitLabel
 } from '../admin/model/modelPricingUtils';
 import {
@@ -119,44 +121,12 @@ export const ModelSquare: React.FC = () => {
       }
 
       if (selectedContextLength !== 'all') {
-        const ctxLen = m.contextLength || '';
-        if (selectedContextLength === '200K+') {
-          const is200KPlus =
-            ctxLen.includes('200K') ||
-            ctxLen.includes('256K') ||
-            ctxLen.includes('1.0M') ||
-            ctxLen.includes('1M') ||
-            ctxLen.includes('500K');
-          if (!is200KPlus) return false;
-        } else if (selectedContextLength === '128K+') {
-          const is128KPlus =
-            ctxLen.includes('128K') ||
-            ctxLen.includes('200K') ||
-            ctxLen.includes('256K') ||
-            ctxLen.includes('1.0M') ||
-            ctxLen.includes('1M');
-          if (!is128KPlus) return false;
-        } else if (selectedContextLength === '32K+') {
-          const is32KPlus =
-            ctxLen.includes('32K') ||
-            ctxLen.includes('128K') ||
-            ctxLen.includes('200K') ||
-            ctxLen.includes('256K') ||
-            ctxLen.includes('1.0M') ||
-            ctxLen.includes('1M');
-          if (!is32KPlus) return false;
-        } else if (selectedContextLength === '8K+') {
-          const is8KPlus =
-            ctxLen.includes('8.0K') ||
-            ctxLen.includes('8K') ||
-            ctxLen.includes('32K') ||
-            ctxLen.includes('128K') ||
-            ctxLen.includes('200K') ||
-            ctxLen.includes('256K') ||
-            ctxLen.includes('1.0M') ||
-            ctxLen.includes('1M');
-          if (!is8KPlus) return false;
-        }
+        const ctxTokens = parseContextWindowTokens(m);
+        if (ctxTokens == null) return false;
+        if (selectedContextLength === '200K+' && ctxTokens < 200_000) return false;
+        if (selectedContextLength === '128K+' && ctxTokens < 128_000) return false;
+        if (selectedContextLength === '32K+' && ctxTokens < 32_000) return false;
+        if (selectedContextLength === '8K+' && ctxTokens < 8_000) return false;
       }
 
       if (topTabModality !== 'all') {
@@ -617,8 +587,8 @@ export const ModelSquare: React.FC = () => {
                   >
                     {m.contextLength && (
                       <div className="text-slate-700 font-bold flex items-center gap-1 shrink-0">
-                        <span className="text-indigo-600">{m.contextLength}</span>
                         <span className="text-slate-400 font-normal">上下文</span>
+                        <span className="text-indigo-600">{formatModelContextWindow(m)}</span>
                       </div>
                     )}
                     <div className="flex items-center gap-2.5 min-w-0 truncate">

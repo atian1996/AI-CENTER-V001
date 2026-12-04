@@ -10,6 +10,8 @@ import {
   TTL_LABELS,
   UNIT_LABELS,
   fmtPrice,
+  formatModelContextWindow,
+  formatTokenCount,
   inferModelType,
   normalizeVendorDisplay,
   priceUnitLabel
@@ -422,7 +424,7 @@ for chunk in response:
                 <div className="p-5 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-1">
                   <span className="text-xs font-bold text-slate-500">上下文窗口</span>
                   <div className="text-lg font-black font-mono text-indigo-600">
-                    {model.contextLength || '128K'}
+                    {model.contextLength ? formatModelContextWindow(model) : '—'}
                   </div>
                 </div>
 
@@ -430,7 +432,7 @@ for chunk in response:
                   <span className="text-xs font-bold text-slate-500">最大输出长度</span>
                   <div className="text-lg font-black font-mono text-emerald-600">
                     {model.maxOutputTokens
-                      ? `${model.maxOutputTokens.toLocaleString()} tokens`
+                      ? formatTokenCount(model.maxOutputTokens)
                       : '未限制 / 见 API 文档'}
                   </div>
                 </div>

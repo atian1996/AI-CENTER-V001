@@ -41,16 +41,21 @@ import {
   ModelEditorFormState,
   OUTPUT_MODALITY_OPTIONS,
   PROVIDER_OPTIONS,
+  TOKEN_UNIT_OPTIONS,
+  TokenUnit,
   UNIT_LABELS,
   VISIBILITY_OPTIONS,
   ValidationIssue,
   ValidationTarget,
   buildModelItemPayload,
+  convertTokenInputUnit,
   createDefaultPricingUnit,
   createInitialEditorState,
   deepClone,
   genPricingUnitId,
+  parseTokenInput,
   renderUnitPreview,
+  resolveInitialTokenInput,
   validateModelEditorForm,
   validatePricingUnit
 } from './modelPricingUtils';
@@ -254,6 +259,55 @@ export const ModelEditorView: React.FC<ModelEditorViewProps> = ({
   const [form, setForm] = useState<ModelEditorFormState>(initial.form);
   const [pricingUnits, setPricingUnits] = useState<ModelPricingUnit[]>(initial.pricingUnits);
   const [dirty, setDirty] = useState(false);
+
+  // 上下文窗口（默认 K tokens）与最大输出长度（默认 tokens）前端展示态（仅影响展示与换算，不新增存储字段）
+  const initialCtxDisplay = useMemo(
+    () => resolveInitialTokenInput(initial.form.context_window, 'K'),
+    [initial.form.context_window]
+  );
+  const initialMaxOutDisplay = useMemo(
+    () => resolveInitialTokenInput(initial.form.max_output_tokens, 'tokens'),
+    [initial.form.max_output_tokens]
+  );
+  const [ctxInputVal, setCtxInputVal] = useState<string>(initialCtxDisplay.displayValue);
+  const [ctxUnit, setCtxUnit] = useState<TokenUnit>(initialCtxDisplay.unit);
+  const [maxOutInputVal, setMaxOutInputVal] = useState<string>(initialMaxOutDisplay.displayValue);
+  const [maxOutUnit, setMaxOutUnit] = useState<TokenUnit>(initialMaxOutDisplay.unit);
+
+  useEffect(() => {
+    setCtxInputVal(initialCtxDisplay.displayValue);
+    setCtxUnit(initialCtxDisplay.unit);
+  }, [initialCtxDisplay]);
+
+  useEffect(() => {
+    setMaxOutInputVal(initialMaxOutDisplay.displayValue);
+    setMaxOutUnit(initialMaxOutDisplay.unit);
+  }, [initialMaxOutDisplay]);
+
+  // 实时校验状态（按换算后的 tokens 整数校验与比较）
+  const contextTokensError = useMemo(() => {
+    if (form.context_window === null) return null;
+    if (!Number.isInteger(form.context_window) || form.context_window <= 0) {
+      return '上下文窗口必须为正整数 tokens';
+    }
+    return null;
+  }, [form.context_window]);
+
+  const maxOutputTokensError = useMemo(() => {
+    if (form.max_output_tokens === null) return null;
+    if (!Number.isInteger(form.max_output_tokens) || form.max_output_tokens <= 0) {
+      return '最大输出长度必须为正整数 tokens';
+    }
+    if (
+      form.context_window !== null &&
+      Number.isInteger(form.context_window) &&
+      form.context_window > 0 &&
+      form.max_output_tokens > form.context_window
+    ) {
+      return `最大输出长度（${form.max_output_tokens.toLocaleString('en-US')} tokens）不能大于上下文窗口（${form.context_window.toLocaleString('en-US')} tokens）`;
+    }
+    return null;
+  }, [form.context_window, form.max_output_tokens]);
 
   // Icon upload ref & error
   const iconInputRef = useRef<HTMLInputElement | null>(null);
@@ -908,53 +962,115 @@ export const ModelEditorView: React.FC<ModelEditorViewProps> = ({
                 </select>
               </div>
 
-              {/* 上下文窗口 */}
+              {/* 上下文窗口（数值输入框 + 单位下拉框，默认 K tokens） */}
               <div data-model-field="context_window" className={fieldWrapCls('context_window')}>
                 <label className="block text-xs font-semibold text-slate-300">上下文窗口</label>
-                <div className="relative flex items-center">
+                <div
+                  className={`flex items-stretch rounded-xl border bg-slate-950 overflow-hidden transition focus-within:border-indigo-500 ${
+                    contextTokensError ? 'border-rose-500/80' : 'border-slate-800'
+                  }`}
+                >
                   <input
                     type="number"
                     min={0}
-                    placeholder="如 128000"
-                    value={form.context_window ?? ''}
-                    onChange={(e) =>
-                      updateForm(
-                        'context_window',
-                        e.target.value === '' ? null : Number(e.target.value)
-                      )
-                    }
-                    className={`${inputCls} pr-16 font-mono`}
+                    step="any"
+                    placeholder={ctxUnit === 'K' ? '如 128' : ctxUnit === 'M' ? '如 1' : '如 128000'}
+                    value={ctxInputVal}
+                    onChange={(e) => {
+                      const nextRaw = e.target.value;
+                      setCtxInputVal(nextRaw);
+                      updateForm('context_window', parseTokenInput(nextRaw, ctxUnit));
+                    }}
+                    className="flex-1 min-w-0 bg-transparent px-3 py-2 text-xs font-mono text-slate-100 placeholder:text-slate-600 outline-none"
                   />
-                  <span className="absolute right-3 text-[11px] text-slate-500 pointer-events-none">
-                    tokens
-                  </span>
+                  <select
+                    aria-label="上下文窗口单位"
+                    value={ctxUnit}
+                    onChange={(e) => {
+                      const nextUnit = e.target.value as TokenUnit;
+                      const converted = convertTokenInputUnit(ctxInputVal, ctxUnit, nextUnit);
+                      setCtxUnit(nextUnit);
+                      setCtxInputVal(converted.displayValue);
+                      updateForm('context_window', converted.tokens);
+                    }}
+                    className="shrink-0 bg-slate-900/90 border-l border-slate-800 px-2.5 py-2 text-xs font-mono text-slate-300 focus:outline-none cursor-pointer hover:bg-slate-800/80 transition"
+                  >
+                    {TOKEN_UNIT_OPTIONS.map((opt) => (
+                      <option key={opt.value} value={opt.value}>
+                        {opt.label}
+                      </option>
+                    ))}
+                  </select>
                 </div>
+                {contextTokensError ? (
+                  <p className="text-[11px] text-rose-400">{contextTokensError}</p>
+                ) : form.context_window != null &&
+                  Number.isInteger(form.context_window) &&
+                  form.context_window > 0 ? (
+                  <p className="text-[11px] text-slate-400 font-mono tabular-nums">
+                    当前：{form.context_window.toLocaleString('en-US')} tokens
+                  </p>
+                ) : (
+                  <p className="text-[11px] text-slate-500">支持 tokens / K / M 切换，保存时统一换算为整数 tokens</p>
+                )}
               </div>
 
-              {/* 最大输出长度 */}
+              {/* 最大输出长度（数值输入框 + 单位下拉框，默认 tokens） */}
               <div
                 data-model-field="max_output_tokens"
                 className={fieldWrapCls('max_output_tokens')}
               >
                 <label className="block text-xs font-semibold text-slate-300">最大输出长度</label>
-                <div className="relative flex items-center">
+                <div
+                  className={`flex items-stretch rounded-xl border bg-slate-950 overflow-hidden transition focus-within:border-indigo-500 ${
+                    maxOutputTokensError ? 'border-rose-500/80' : 'border-slate-800'
+                  }`}
+                >
                   <input
                     type="number"
                     min={0}
-                    placeholder="如 8192"
-                    value={form.max_output_tokens ?? ''}
-                    onChange={(e) =>
-                      updateForm(
-                        'max_output_tokens',
-                        e.target.value === '' ? null : Number(e.target.value)
-                      )
+                    step="any"
+                    placeholder={
+                      maxOutUnit === 'K' ? '如 4' : maxOutUnit === 'M' ? '如 1' : '如 8192'
                     }
-                    className={`${inputCls} pr-16 font-mono`}
+                    value={maxOutInputVal}
+                    onChange={(e) => {
+                      const nextRaw = e.target.value;
+                      setMaxOutInputVal(nextRaw);
+                      updateForm('max_output_tokens', parseTokenInput(nextRaw, maxOutUnit));
+                    }}
+                    className="flex-1 min-w-0 bg-transparent px-3 py-2 text-xs font-mono text-slate-100 placeholder:text-slate-600 outline-none"
                   />
-                  <span className="absolute right-3 text-[11px] text-slate-500 pointer-events-none">
-                    tokens
-                  </span>
+                  <select
+                    aria-label="最大输出长度单位"
+                    value={maxOutUnit}
+                    onChange={(e) => {
+                      const nextUnit = e.target.value as TokenUnit;
+                      const converted = convertTokenInputUnit(maxOutInputVal, maxOutUnit, nextUnit);
+                      setMaxOutUnit(nextUnit);
+                      setMaxOutInputVal(converted.displayValue);
+                      updateForm('max_output_tokens', converted.tokens);
+                    }}
+                    className="shrink-0 bg-slate-900/90 border-l border-slate-800 px-2.5 py-2 text-xs font-mono text-slate-300 focus:outline-none cursor-pointer hover:bg-slate-800/80 transition"
+                  >
+                    {TOKEN_UNIT_OPTIONS.map((opt) => (
+                      <option key={opt.value} value={opt.value}>
+                        {opt.label}
+                      </option>
+                    ))}
+                  </select>
                 </div>
+                {maxOutputTokensError ? (
+                  <p className="text-[11px] text-rose-400">{maxOutputTokensError}</p>
+                ) : form.max_output_tokens != null &&
+                  Number.isInteger(form.max_output_tokens) &&
+                  form.max_output_tokens > 0 ? (
+                  <p className="text-[11px] text-slate-400 font-mono tabular-nums">
+                    当前：{form.max_output_tokens.toLocaleString('en-US')} tokens
+                  </p>
+                ) : (
+                  <p className="text-[11px] text-slate-500">不得超过上下文窗口，保存时统一换算为整数 tokens</p>
+                )}
               </div>
 
               {/* 排序权重 */}

@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { AgentItem, ModelItem } from '../../types';
 import { useApp } from '../../context/AppContext';
+import { formatModelContextWindow, formatTokenCount } from '../admin/model/modelPricingUtils';
 import { 
   Send, 
   Sparkles, 
@@ -554,11 +555,15 @@ export const AgentTrialPageView: React.FC<AgentTrialPageViewProps> = ({ agent })
                 </div>
                 <div className="flex items-center justify-between text-slate-700">
                   <span className="text-slate-400 font-medium">上下文窗口容量</span>
-                  <span className="font-extrabold text-slate-900">{activeModel?.contextLength || '128K Tokens'}</span>
+                  <span className="font-extrabold text-slate-900 font-mono">
+                    {activeModel ? formatModelContextWindow(activeModel) : '128K tokens'}
+                  </span>
                 </div>
                 <div className="flex items-center justify-between text-slate-700">
                   <span className="text-slate-400 font-medium">最大单次输出 Token</span>
-                  <span className="font-extrabold text-slate-900">{activeModel?.maxOutputTokens ? `${activeModel.maxOutputTokens} Tokens` : '8,192 Tokens'}</span>
+                  <span className="font-extrabold text-slate-900 font-mono">
+                    {activeModel?.maxOutputTokens ? formatTokenCount(activeModel.maxOutputTokens) : '8,192 tokens'}
+                  </span>
                 </div>
                 <div className="flex items-center justify-between text-slate-700">
                   <span className="text-slate-400 font-medium">标准 Token 费率</span>

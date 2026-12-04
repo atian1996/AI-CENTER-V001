@@ -51,6 +51,97 @@ export const deepClone = <T,>(obj: T): T => JSON.parse(JSON.stringify(obj));
 export const fmtPrice = (n: number | null | undefined): string =>
   n === null || n === undefined || Number.isNaN(n) ? '—' : String(n);
 
+export type TokenUnit = 'tokens' | 'K' | 'M';
+
+export const TOKEN_UNIT_OPTIONS: {
+  value: TokenUnit;
+  label: string;
+  multiplier: number;
+}[] = [
+  { value: 'tokens', label: 'tokens', multiplier: 1 },
+  { value: 'K', label: 'K tokens', multiplier: 1_000 },
+  { value: 'M', label: 'M tokens', multiplier: 1_000_000 }
+];
+
+export const getTokenUnitMultiplier = (unit: TokenUnit): number => {
+  if (unit === 'M') return 1_000_000;
+  if (unit === 'K') return 1_000;
+  return 1;
+};
+
+const cleanFloat = (num: number): number => Number(num.toPrecision(12));
+
+/** 编辑回显：按默认单位能整除则用默认单位显示，否则回退到 tokens 显示原始整数 */
+export const resolveInitialTokenInput = (
+  tokens: number | null | undefined,
+  defaultUnit: TokenUnit
+): { displayValue: string; unit: TokenUnit } => {
+  if (tokens == null || !Number.isFinite(tokens) || tokens <= 0) {
+    return { displayValue: '', unit: defaultUnit };
+  }
+  const intTokens = Math.round(tokens);
+  const defaultMul = getTokenUnitMultiplier(defaultUnit);
+  if (intTokens % defaultMul === 0) {
+    return { displayValue: String(intTokens / defaultMul), unit: defaultUnit };
+  }
+  return { displayValue: String(intTokens), unit: 'tokens' };
+};
+
+/** 切换单位：先按旧单位还原为 tokens，再按新单位重新显示 */
+export const convertTokenInputUnit = (
+  rawDisplay: string,
+  oldUnit: TokenUnit,
+  newUnit: TokenUnit
+): { displayValue: string; tokens: number | null } => {
+  const trimmed = rawDisplay.trim();
+  if (!trimmed) {
+    return { displayValue: '', tokens: null };
+  }
+  const parsed = Number(trimmed);
+  if (!Number.isFinite(parsed)) {
+    return { displayValue: rawDisplay, tokens: Number.NaN };
+  }
+  const tokens = cleanFloat(parsed * getTokenUnitMultiplier(oldUnit));
+  const nextDisplayNum = cleanFloat(tokens / getTokenUnitMultiplier(newUnit));
+  return { displayValue: String(nextDisplayNum), tokens };
+};
+
+/** 解析输入框原始字符串 + 当前单位为 tokens 数值（用于实时回显与校验） */
+export const parseTokenInput = (rawDisplay: string, unit: TokenUnit): number | null => {
+  const trimmed = rawDisplay.trim();
+  if (!trimmed) return null;
+  const parsed = Number(trimmed);
+  if (!Number.isFinite(parsed)) return Number.NaN;
+  return cleanFloat(parsed * getTokenUnitMultiplier(unit));
+};
+
+/** 从字符串解析 tokens 整数（兼容 '128K', '1.0M', '128K tokens', '8,192 tokens', '8192'） */
+export const parseTokenCount = (raw?: string | null): number | null => {
+  if (!raw) return null;
+  const cleaned = raw.replace(/,/g, '').trim();
+  const m = cleaned.match(/^([\d.]+)\s*([kKmM])?(?:\s*tokens?)?$/i);
+  if (!m) return null;
+  const n = parseFloat(m[1]);
+  if (!Number.isFinite(n) || n <= 0) return null;
+  const u = (m[2] || '').toUpperCase();
+  if (u === 'M') return Math.round(cleanFloat(n * 1_000_000));
+  if (u === 'K') return Math.round(cleanFloat(n * 1_000));
+  return Math.round(n);
+};
+
+/** 前后台列表页/详情页统一格式化为 128K tokens、4K tokens、8,192 tokens、1M tokens */
+export const formatTokenCount = (tokens: number | null | undefined): string => {
+  if (tokens == null || !Number.isFinite(tokens) || tokens <= 0) return '—';
+  const intVal = Math.round(tokens);
+  if (intVal >= 1_000_000 && intVal % 100_000 === 0) {
+    return `${cleanFloat(intVal / 1_000_000).toLocaleString('en-US')}M tokens`;
+  }
+  if (intVal >= 1_000 && intVal % 1_000 === 0) {
+    return `${(intVal / 1_000).toLocaleString('en-US')}K tokens`;
+  }
+  return `${intVal.toLocaleString('en-US')} tokens`;
+};
+
 export const MODALITY_LABELS: Record<ModelPricingModality, string> = {
   text: '文本',
   image: '图片',
@@ -378,6 +469,31 @@ export const validateModelEditorForm = (
     });
   }
 
+  // 上下文窗口与最大输出长度校验：必须为正整数，且最大输出长度 ≤ 上下文窗口（统一按 tokens 比较）
+  const ctxVal = model.context_window;
+  const maxOutVal = model.max_output_tokens;
+  const ctxValid = ctxVal != null && Number.isInteger(ctxVal) && ctxVal > 0;
+  const maxOutValid = maxOutVal != null && Number.isInteger(maxOutVal) && maxOutVal > 0;
+
+  if (ctxVal !== null && !ctxValid) {
+    errors.push({
+      msg: '上下文窗口必须为正整数 tokens',
+      target: { type: 'field', key: 'context_window' }
+    });
+  }
+  if (maxOutVal !== null && !maxOutValid) {
+    errors.push({
+      msg: '最大输出长度必须为正整数 tokens',
+      target: { type: 'field', key: 'max_output_tokens' }
+    });
+  }
+  if (ctxValid && maxOutValid && maxOutVal > ctxVal) {
+    errors.push({
+      msg: `最大输出长度（${maxOutVal.toLocaleString('en-US')} tokens）不能大于上下文窗口（${ctxVal.toLocaleString('en-US')} tokens）`,
+      target: { type: 'field', key: 'max_output_tokens' }
+    });
+  }
+
   if (pricingUnits.length === 0) {
     errors.push({ msg: '请至少添加一条计价单元', target: { type: 'pricing-empty' } });
   }
@@ -477,38 +593,50 @@ const providerKeyToVendor = (provider: string, customProvider: string): string =
   return found && found.value ? found.label : customProvider.trim() || '自定义';
 };
 
-const parseContextWindowTokens = (model: ModelItem): number | null => {
-  if (model.contextLengthValue) {
+export const parseContextWindowTokens = (
+  model: Pick<ModelItem, 'contextLength' | 'contextLengthValue' | 'contextLengthUnit'>
+): number | null => {
+  const fromStr = parseTokenCount(model.contextLength);
+  if (fromStr != null) return fromStr;
+  if (model.contextLengthValue && model.contextLengthValue > 0) {
     const unit = model.contextLengthUnit || 'K';
     return unit === 'M'
-      ? Math.round(model.contextLengthValue * 1000000)
-      : Math.round(model.contextLengthValue * 1000);
-  }
-  if (model.contextLength) {
-    const m = model.contextLength.match(/([\d.]+)\s*([kKmM]?)/);
-    if (m) {
-      const n = parseFloat(m[1]);
-      const u = m[2].toUpperCase();
-      if (u === 'M') return Math.round(n * 1000000);
-      if (u === 'K') return Math.round(n * 1000);
-      return Math.round(n);
-    }
+      ? Math.round(cleanFloat(model.contextLengthValue * 1_000_000))
+      : Math.round(cleanFloat(model.contextLengthValue * 1_000));
   }
   return null;
 };
 
+/** 统一格式化模型上下文窗口展示（无法解析为 tokens 的特殊形态如 "10秒"、"50素材" 保留原文） */
+export const formatModelContextWindow = (
+  model: Pick<ModelItem, 'contextLength' | 'contextLengthValue' | 'contextLengthUnit'>
+): string => {
+  const tokens = parseContextWindowTokens(model);
+  if (tokens != null && tokens > 0) {
+    return formatTokenCount(tokens);
+  }
+  return model.contextLength || '—';
+};
+
 const formatContextLengthFields = (
-  tokens: number | null
-): { contextLength: string; contextLengthValue: number; contextLengthUnit: 'K' | 'M' } => {
-  if (!tokens || tokens <= 0) {
-    return { contextLength: '128K', contextLengthValue: 128, contextLengthUnit: 'K' };
+  tokens: number | null,
+  existingModel: ModelItem | null
+): { contextLength: string; contextLengthValue?: number; contextLengthUnit?: 'K' | 'M' } => {
+  if (tokens == null || !Number.isFinite(tokens) || tokens <= 0) {
+    // 保留非 token 形态（如 "10秒" / "50素材"），其余返回空
+    const legacyNonToken =
+      existingModel?.contextLength && parseTokenCount(existingModel.contextLength) == null
+        ? existingModel.contextLength
+        : '';
+    return { contextLength: legacyNonToken, contextLengthValue: undefined, contextLengthUnit: undefined };
   }
-  if (tokens >= 1000000) {
-    const val = Number((tokens / 1000000).toFixed(2));
-    return { contextLength: `${val}M`, contextLengthValue: val, contextLengthUnit: 'M' };
+  const intTokens = Math.round(tokens);
+  if (intTokens >= 1_000_000 && intTokens % 100_000 === 0) {
+    const val = cleanFloat(intTokens / 1_000_000);
+    return { contextLength: formatTokenCount(intTokens), contextLengthValue: val, contextLengthUnit: 'M' };
   }
-  const val = Math.max(1, Math.round(tokens / 1000));
-  return { contextLength: `${val}K`, contextLengthValue: val, contextLengthUnit: 'K' };
+  const val = cleanFloat(intTokens / 1_000);
+  return { contextLength: formatTokenCount(intTokens), contextLengthValue: val, contextLengthUnit: 'K' };
 };
 
 export const inferModelType = (model: ModelItem): ModelCategoryType => {
@@ -677,7 +805,7 @@ export const buildModelItemPayload = (
   const cnOutputs = Array.from(new Set(form.output_modalities.map(keyToCnModality)));
   const allModalities = Array.from(new Set([...cnInputs, ...cnOutputs]));
 
-  const ctx = formatContextLengthFields(form.context_window);
+  const ctx = formatContextLengthFields(form.context_window, existingModel);
   const vendorName = providerKeyToVendor(form.provider, form.custom_provider);
 
   const normalizedUnits = pricingUnits.map((u) => ({
@@ -756,7 +884,10 @@ export const buildModelItemPayload = (
     contextLength: ctx.contextLength,
     contextLengthValue: ctx.contextLengthValue,
     contextLengthUnit: ctx.contextLengthUnit,
-    maxOutputTokens: form.max_output_tokens ?? existingModel?.maxOutputTokens,
+    maxOutputTokens:
+      form.max_output_tokens != null && Number.isFinite(form.max_output_tokens)
+        ? Math.round(form.max_output_tokens)
+        : undefined,
     apiUrl: form.endpoint.trim(),
     apiDocsUrl: form.endpoint.trim(),
     billingRules: derivedBillingRules,

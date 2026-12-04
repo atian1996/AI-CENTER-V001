@@ -1,6 +1,6 @@
 import React from 'react';
 import { createPortal } from 'react-dom';
-import { AlertTriangle, Plus, X } from 'lucide-react';
+import { AlertTriangle, X } from 'lucide-react';
 import {
   ModelPricingDirection,
   ModelPricingModality,
@@ -323,80 +323,6 @@ export const ModelPricingDrawer: React.FC<ModelPricingDrawerProps> = ({
                 />
                 <span className="absolute right-3 text-[11px] text-slate-500">{unitLabelText}</span>
               </div>
-            </div>
-
-            {/* 按时长写入定价 */}
-            <div className="space-y-2">
-              <label className="block text-xs font-semibold text-slate-300">按时长写入定价</label>
-              <div className="space-y-2">
-                {unit.cache.writeTtlPricing.map((t, idx) => (
-                  <div key={idx} className="flex flex-wrap items-center gap-2">
-                    <select
-                      value={t.ttl}
-                      onChange={(e) => {
-                        const next = unit.cache.writeTtlPricing.map((row, i) =>
-                          i === idx ? { ...row, ttl: e.target.value } : row
-                        );
-                        update({ cache: { ...unit.cache, writeTtlPricing: next } });
-                      }}
-                      className="bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1.5 text-xs text-slate-100 focus:border-indigo-500 outline-none"
-                    >
-                      <option value="5m">5 分钟</option>
-                      <option value="1h">1 小时</option>
-                      <option value="custom">自定义</option>
-                    </select>
-                    <span className="text-xs text-slate-400">单价 $</span>
-                    <input
-                      type="number"
-                      step="0.000001"
-                      placeholder="单价"
-                      value={t.price ?? ''}
-                      onChange={(e) => {
-                        const next = unit.cache.writeTtlPricing.map((row, i) =>
-                          i === idx
-                            ? {
-                                ...row,
-                                price: e.target.value === '' ? null : Number(e.target.value)
-                              }
-                            : row
-                        );
-                        update({ cache: { ...unit.cache, writeTtlPricing: next } });
-                      }}
-                      className="w-28 bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1.5 text-xs font-mono text-slate-100 placeholder:text-slate-600 focus:border-indigo-500 outline-none"
-                    />
-                    <span className="text-[11px] text-slate-500">{unitLabelText}</span>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        const next = unit.cache.writeTtlPricing.filter((_, i) => i !== idx);
-                        update({ cache: { ...unit.cache, writeTtlPricing: next } });
-                      }}
-                      className="p-1 rounded-lg text-slate-500 hover:text-rose-400 hover:bg-slate-800 cursor-pointer"
-                      title="删除时长档位"
-                    >
-                      <X className="w-3.5 h-3.5" />
-                    </button>
-                  </div>
-                ))}
-              </div>
-              <button
-                type="button"
-                onClick={() =>
-                  update({
-                    cache: {
-                      ...unit.cache,
-                      writeTtlPricing: [
-                        ...unit.cache.writeTtlPricing,
-                        { ttl: '5m', price: null }
-                      ]
-                    }
-                  })
-                }
-                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium text-indigo-400 hover:bg-indigo-500/10 transition cursor-pointer"
-              >
-                <Plus className="w-3.5 h-3.5" />
-                <span>添加时长档位</span>
-              </button>
             </div>
 
             {validation.warnings.length > 0 && (

@@ -5,7 +5,6 @@ import {
   UsageLogItem
 } from '../../data/mockUsageLogs';
 import {
-  ExportLogsModal,
   formatUsdCost,
   LogDetailModal
 } from './UsageLogModals';
@@ -14,7 +13,6 @@ import {
   Calendar,
   ChevronDown,
   ChevronUp,
-  ChevronsUpDown,
   Eye,
   EyeOff,
   Check,
@@ -29,13 +27,12 @@ import {
   ChevronLeft,
   ChevronRight,
   ChevronsRight,
-  Download,
   Search,
   RotateCcw,
   SlidersHorizontal
 } from 'lucide-react';
 
-type LogColumnKey = 'token' | 'model' | 'stream' | 'tokens' | 'cost' | 'latency' | 'detail';
+type LogColumnKey = 'token' | 'model' | 'stream' | 'tokens' | 'cost' | 'latency';
 
 const LOG_COLUMNS: { key: LogColumnKey; label: string }[] = [
   { key: 'token', label: '令牌' },
@@ -43,8 +40,7 @@ const LOG_COLUMNS: { key: LogColumnKey; label: string }[] = [
   { key: 'stream', label: '流' },
   { key: 'tokens', label: 'Token' },
   { key: 'cost', label: '费用' },
-  { key: 'latency', label: '耗时' },
-  { key: 'detail', label: '详情' }
+  { key: 'latency', label: '耗时' }
 ];
 
 const DEFAULT_VISIBLE_COLS: Record<LogColumnKey, boolean> = {
@@ -53,13 +49,11 @@ const DEFAULT_VISIBLE_COLS: Record<LogColumnKey, boolean> = {
   stream: true,
   tokens: true,
   cost: true,
-  latency: true,
-  detail: true
+  latency: true
 };
 
 const VISIBLE_COLS_KEY = 'xctf_usage_log_visible_cols_v1';
 
-const GROUP_SUGGESTIONS = ['default', 'vip', 'svip', 'auto'];
 const PAGE_SIZE_OPTIONS = [10, 20, 30, 50, 100];
 const MAX_QUERY_SPAN_DAYS = 365;
 
@@ -120,7 +114,6 @@ interface FilterSnapshot {
   start: string;
   end: string;
   model: string;
-  group: string;
   tokenName: string;
   requestId: string;
   upstreamRequestId: string;
@@ -209,7 +202,6 @@ export const WorkspaceCalls: React.FC = () => {
       start: def.start,
       end: def.end,
       model: '',
-      group: '',
       tokenName: '',
       requestId: '',
       upstreamRequestId: ''
@@ -222,7 +214,6 @@ export const WorkspaceCalls: React.FC = () => {
       start: def.start,
       end: def.end,
       model: '',
-      group: '',
       tokenName: '',
       requestId: '',
       upstreamRequestId: ''
@@ -235,14 +226,23 @@ export const WorkspaceCalls: React.FC = () => {
   const [datePopoverOpen, setDatePopoverOpen] = useState(false);
   const [tempStart, setTempStart] = useState(draft.start);
   const [tempEnd, setTempEnd] = useState(draft.end);
-  const [groupMenuOpen, setGroupMenuOpen] = useState(false);
   const [viewMenuOpen, setViewMenuOpen] = useState(false);
   const [modelInfoPopoverId, setModelInfoPopoverId] = useState<string | null>(null);
 
   const [visibleCols, setVisibleCols] = useState<Record<LogColumnKey, boolean>>(() => {
     try {
       const saved = window.localStorage.getItem(VISIBLE_COLS_KEY);
-      if (saved) return { ...DEFAULT_VISIBLE_COLS, ...JSON.parse(saved) };
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        return {
+          token: parsed.token ?? DEFAULT_VISIBLE_COLS.token,
+          model: parsed.model ?? DEFAULT_VISIBLE_COLS.model,
+          stream: parsed.stream ?? DEFAULT_VISIBLE_COLS.stream,
+          tokens: parsed.tokens ?? DEFAULT_VISIBLE_COLS.tokens,
+          cost: parsed.cost ?? DEFAULT_VISIBLE_COLS.cost,
+          latency: parsed.latency ?? DEFAULT_VISIBLE_COLS.latency
+        };
+      }
     } catch {
       // ignore
     }
@@ -253,11 +253,8 @@ export const WorkspaceCalls: React.FC = () => {
   const [currentPage, setCurrentPage] = useState<number>(1);
 
   const [detailLog, setDetailLog] = useState<UsageLogItem | null>(null);
-  const [exportOpen, setExportOpen] = useState(false);
-  const [isExporting, setIsExporting] = useState(false);
 
   const dateRef = useRef<HTMLDivElement>(null);
-  const groupRef = useRef<HTMLDivElement>(null);
   const viewRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -272,7 +269,6 @@ export const WorkspaceCalls: React.FC = () => {
     const onMouseDown = (e: MouseEvent) => {
       const t = e.target as HTMLElement;
       if (dateRef.current && !dateRef.current.contains(t)) setDatePopoverOpen(false);
-      if (groupRef.current && !groupRef.current.contains(t)) setGroupMenuOpen(false);
       if (viewRef.current && !viewRef.current.contains(t)) setViewMenuOpen(false);
       if (!t.closest('[data-model-popover]')) setModelInfoPopoverId(null);
     };
@@ -296,12 +292,10 @@ export const WorkspaceCalls: React.FC = () => {
   const hasExtraFilter = useMemo(() => {
     return Boolean(
       draft.model.trim() ||
-        draft.group.trim() ||
         draft.tokenName.trim() ||
         draft.requestId.trim() ||
         draft.upstreamRequestId.trim() ||
         applied.model.trim() ||
-        applied.group.trim() ||
         applied.tokenName.trim() ||
         applied.requestId.trim() ||
         applied.upstreamRequestId.trim()
@@ -339,7 +333,6 @@ export const WorkspaceCalls: React.FC = () => {
       start: def.start,
       end: def.end,
       model: '',
-      group: '',
       tokenName: '',
       requestId: '',
       upstreamRequestId: ''
@@ -405,12 +398,6 @@ export const WorkspaceCalls: React.FC = () => {
         if (Number.isFinite(startMs) && logMs < startMs) return false;
         if (Number.isFinite(endMs) && logMs > endMs) return false;
         if (applied.model.trim() && !matchModelQuery(log.model, applied.model)) return false;
-        if (
-          applied.group.trim() &&
-          (log.group || '').toLowerCase() !== applied.group.trim().toLowerCase()
-        ) {
-          return false;
-        }
         if (applied.tokenName.trim() && (log.tokenName || '') !== applied.tokenName.trim()) {
           return false;
         }
@@ -444,12 +431,6 @@ export const WorkspaceCalls: React.FC = () => {
     for (const log of scopedLogs) {
       if (log.type !== 'consume') continue;
       if (applied.model.trim() && !matchModelQuery(log.model, applied.model)) continue;
-      if (
-        applied.group.trim() &&
-        (log.group || '').toLowerCase() !== applied.group.trim().toLowerCase()
-      ) {
-        continue;
-      }
       if (applied.tokenName.trim() && (log.tokenName || '') !== applied.tokenName.trim()) {
         continue;
       }
@@ -479,128 +460,9 @@ export const WorkspaceCalls: React.FC = () => {
   }, [filteredLogs, safePage, pageSize]);
 
   const visibleColCount = useMemo(
-    () => 1 + Object.values(visibleCols).filter(Boolean).length,
+    () => 2 + Object.values(visibleCols).filter(Boolean).length,
     [visibleCols]
   );
-
-  const handleExportCsv = (exportStartMs: number, exportEndMs: number) => {
-    if (isExporting) {
-      showToast('已有一个日志导出正在进行，请等它完成后再试。');
-      return;
-    }
-    setIsExporting(true);
-
-    const rowsToExport = scopedLogs
-      .filter((log) => {
-        const ms = new Date(log.createdAt.replace(' ', 'T')).getTime();
-        if (ms < exportStartMs || ms > exportEndMs) return false;
-        if (applied.model.trim() && !matchModelQuery(log.model, applied.model)) return false;
-        if (
-          applied.group.trim() &&
-          (log.group || '').toLowerCase() !== applied.group.trim().toLowerCase()
-        ) {
-          return false;
-        }
-        if (applied.tokenName.trim() && (log.tokenName || '') !== applied.tokenName.trim()) {
-          return false;
-        }
-        if (applied.requestId.trim() && (log.requestId || '') !== applied.requestId.trim()) {
-          return false;
-        }
-        if (
-          applied.upstreamRequestId.trim() &&
-          (log.upstreamRequestId || '') !== applied.upstreamRequestId.trim()
-        ) {
-          return false;
-        }
-        return true;
-      })
-      .sort(
-        (a, b) =>
-          new Date(b.createdAt.replace(' ', 'T')).getTime() -
-          new Date(a.createdAt.replace(' ', 'T')).getTime()
-      );
-
-    const headers = [
-      '时间',
-      '类型',
-      '令牌',
-      '分组',
-      '模型',
-      '流',
-      '输入 Token',
-      '输出 Token',
-      '缓存读取',
-      '缓存写入',
-      '费用',
-      '耗时',
-      'IP',
-      '请求 ID',
-      '详情'
-    ];
-
-    const escapeCsv = (val: string | number | undefined) => {
-      const s = val === undefined || val === null ? '' : String(val);
-      return `"${s.replace(/"/g, '""')}"`;
-    };
-
-    const csvLines = [
-      headers.map(escapeCsv).join(','),
-      ...rowsToExport.map((log) =>
-        [
-          log.createdAt,
-          log.type === 'error' ? '错误' : '消耗',
-          log.tokenName || '',
-          log.group || '',
-          log.model || '',
-          log.streamMode || '',
-          log.inputTokens ?? '',
-          log.outputTokens ?? '',
-          log.cacheReadTokens ?? '',
-          log.cacheWriteTokens ?? '',
-          log.cost !== undefined ? formatUsdCost(log.cost) : '',
-          log.latencySec !== undefined ? `${log.latencySec}s` : '',
-          log.ipAddress || '',
-          log.requestId || '',
-          log.summary
-        ]
-          .map(escapeCsv)
-          .join(',')
-      )
-    ];
-
-    const fmtDatePart = (ms: number) => {
-      const d = new Date(ms);
-      return `${d.getFullYear()}${pad2(d.getMonth() + 1)}${pad2(d.getDate())}`;
-    };
-
-    const filename = `usage-logs-${fmtDatePart(exportStartMs)}-${fmtDatePart(exportEndMs)}.csv`;
-    const blob = new Blob(['\uFEFF' + csvLines.join('\n')], {
-      type: 'text/csv;charset=utf-8;'
-    });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = filename;
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    URL.revokeObjectURL(url);
-
-    setIsExporting(false);
-    setExportOpen(false);
-    showToast(`已导出 ${rowsToExport.length} 条使用日志（${filename}）`);
-  };
-
-  const activeFilterSummary = useMemo(() => {
-    const items: string[] = [];
-    if (applied.model.trim()) items.push(`模型：${applied.model.trim()}`);
-    if (applied.group.trim()) items.push(`分组：${applied.group.trim()}`);
-    if (applied.tokenName.trim()) items.push(`令牌：${applied.tokenName.trim()}`);
-    if (applied.requestId.trim()) items.push(`请求 ID：${applied.requestId.trim()}`);
-    if (applied.upstreamRequestId.trim()) items.push(`上游 ID：${applied.upstreamRequestId.trim()}`);
-    return items;
-  }, [applied]);
 
   const handleInputKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (e.key === 'Enter') {
@@ -611,7 +473,7 @@ export const WorkspaceCalls: React.FC = () => {
 
   return (
     <div className="p-6 space-y-6 max-w-7xl mx-auto text-[#1A1A1A]">
-      {/* ================= 顶部标题与操作栏 ================= */}
+      {/* ================= 顶部标题栏 ================= */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-[#EAEAEA]">
         <div>
           <h2 className="text-xl font-semibold text-[#1A1A1A] tracking-tight flex items-center gap-2.5">
@@ -619,18 +481,9 @@ export const WorkspaceCalls: React.FC = () => {
             <span>使用日志</span>
           </h2>
           <p className="text-xs text-[#666666] mt-1">
-            查看模型 API 调用的用量统计、Token 消耗与扣费明细，支持多维度检索与 CSV 日志导出
+            查看模型 API 调用的用量统计、Token 消耗与扣费明细，支持多维度检索
           </p>
         </div>
-
-        <button
-          type="button"
-          onClick={() => setExportOpen(true)}
-          className="px-4 py-2 rounded-md bg-[#1A1A1A] hover:bg-[#333333] text-white text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap self-start sm:self-auto"
-        >
-          <Download className="w-3.5 h-3.5" />
-          <span>导出日志</span>
-        </button>
       </div>
 
       {/* ================= 筛选与统计卡片（黑白灰极简风） ================= */}
@@ -727,56 +580,6 @@ export const WorkspaceCalls: React.FC = () => {
             className="h-8 flex-1 min-w-[150px] max-w-[210px] px-3 rounded-md bg-white border border-[#E0E0E0] text-xs text-[#1A1A1A] placeholder:text-[#999999] outline-none focus:border-[#1A1A1A] transition"
           />
 
-          {/* 分组 */}
-          <div className="relative flex-1 min-w-[130px] max-w-[180px]" ref={groupRef}>
-            <input
-              type={privacyHidden ? 'password' : 'text'}
-              value={draft.group}
-              onFocus={() => setGroupMenuOpen(true)}
-              onChange={(e) => setDraft((prev) => ({ ...prev, group: e.target.value }))}
-              onKeyDown={handleInputKeyDown}
-              placeholder="分组"
-              className="w-full h-8 pl-3 pr-7 rounded-md bg-white border border-[#E0E0E0] text-xs text-[#1A1A1A] placeholder:text-[#999999] outline-none focus:border-[#1A1A1A] transition"
-            />
-            <button
-              type="button"
-              onClick={() => setGroupMenuOpen((v) => !v)}
-              aria-label="选择分组"
-              className="absolute right-2 top-1/2 -translate-y-1/2 text-[#999999] hover:text-[#333333] cursor-pointer"
-            >
-              <ChevronsUpDown className="w-3.5 h-3.5" />
-            </button>
-
-            {groupMenuOpen && (
-              <div className="absolute left-0 right-0 mt-1 z-40 bg-white rounded-md border border-[#EAEAEA] shadow-lg py-1">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setDraft((prev) => ({ ...prev, group: '' }));
-                    setGroupMenuOpen(false);
-                  }}
-                  className="w-full px-3 py-1.5 text-left text-xs text-[#666666] hover:bg-[#F5F5F5] cursor-pointer"
-                >
-                  全部分组
-                </button>
-                {GROUP_SUGGESTIONS.map((g) => (
-                  <button
-                    key={g}
-                    type="button"
-                    onClick={() => {
-                      setDraft((prev) => ({ ...prev, group: g }));
-                      setGroupMenuOpen(false);
-                    }}
-                    className="w-full px-3 py-1.5 text-left text-xs text-[#1A1A1A] hover:bg-[#F5F5F5] flex items-center justify-between cursor-pointer"
-                  >
-                    <span>{privacyHidden ? '••••' : g}</span>
-                    {draft.group === g && <Check className="w-3.5 h-3.5 text-[#1A1A1A]" />}
-                  </button>
-                ))}
-              </div>
-            )}
-          </div>
-
           {/* 展开 / 收起高级筛选项 */}
           <button
             type="button"
@@ -862,7 +665,7 @@ export const WorkspaceCalls: React.FC = () => {
             <button
               type="button"
               onClick={() => setPrivacyHidden((v) => !v)}
-              title={privacyHidden ? '显示敏感名称与用量' : '隐藏令牌、分组与用量'}
+              title={privacyHidden ? '显示敏感名称与用量' : '隐藏令牌与用量'}
               className={`w-8 h-8 rounded-md border flex items-center justify-center transition cursor-pointer ${
                 privacyHidden
                   ? 'bg-[#1A1A1A] text-white border-[#1A1A1A]'
@@ -956,9 +759,7 @@ export const WorkspaceCalls: React.FC = () => {
                 {visibleCols.latency && (
                   <th className="py-3.5 px-4 whitespace-nowrap min-w-[105px]">耗时</th>
                 )}
-                {visibleCols.detail && (
-                  <th className="py-3.5 px-4 whitespace-nowrap min-w-[180px]">详情</th>
-                )}
+                <th className="py-3.5 px-4 whitespace-nowrap text-right min-w-[84px]">操作</th>
               </tr>
             </thead>
 
@@ -1252,23 +1053,16 @@ export const WorkspaceCalls: React.FC = () => {
                         </td>
                       )}
 
-                      {/* 8. 详情 */}
-                      {visibleCols.detail && (
-                        <td className="py-3.5 px-4 align-middle">
-                          <button
-                            type="button"
-                            onClick={() => setDetailLog(log)}
-                            className="text-left inline-flex items-center gap-1 text-xs text-[#333333] hover:text-[#1A1A1A] hover:underline transition cursor-pointer max-w-[240px]"
-                          >
-                            <span className="truncate">{log.summary}</span>
-                            {log.extraSummaryCount && log.extraSummaryCount > 0 && (
-                              <span className="text-[11px] font-mono text-[#888888] shrink-0">
-                                +{log.extraSummaryCount}
-                              </span>
-                            )}
-                          </button>
-                        </td>
-                      )}
+                      {/* 8. 操作 */}
+                      <td className="py-3.5 px-4 align-middle whitespace-nowrap text-right">
+                        <button
+                          type="button"
+                          onClick={() => setDetailLog(log)}
+                          className="h-7 px-2.5 rounded-md bg-white border border-[#E0E0E0] hover:border-[#1A1A1A] hover:bg-[#F5F5F5] text-xs font-medium text-[#1A1A1A] inline-flex items-center justify-center transition cursor-pointer"
+                        >
+                          详情
+                        </button>
+                      </td>
                     </tr>
                   );
                 })
@@ -1367,16 +1161,6 @@ export const WorkspaceCalls: React.FC = () => {
         log={detailLog}
         onClose={() => setDetailLog(null)}
         onCopy={handleCopy}
-      />
-
-      {/* ================= 导出日志弹窗 ================= */}
-      <ExportLogsModal
-        open={exportOpen}
-        defaultStart={applied.start}
-        defaultEnd={applied.end}
-        activeFilterSummary={activeFilterSummary}
-        onClose={() => setExportOpen(false)}
-        onExport={handleExportCsv}
       />
     </div>
   );
