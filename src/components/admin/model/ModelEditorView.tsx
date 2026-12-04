@@ -500,7 +500,13 @@ export const ModelEditorView: React.FC<ModelEditorViewProps> = ({
       return;
     }
 
-    const normalized: ModelPricingUnit = { ...drawerUnit, strategy: 'cache' };
+    const normalized: ModelPricingUnit = {
+      ...drawerUnit,
+      strategy: 'cache',
+      ...(drawerUnit.direction === 'request'
+        ? { cache: { readPrice: null, writePrice: null, writeTtlPricing: [] } }
+        : {})
+    };
     if (drawerIndex === null) {
       setPricingUnits((prev) => [...prev, normalized]);
     } else {

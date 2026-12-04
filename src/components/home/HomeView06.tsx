@@ -10,6 +10,7 @@ import {
   formatDateToDayDot,
   getFrontendClassStatus
 } from '../../utils/trainingClassUtils';
+import { getCurrentTheme } from '../../utils/themeManager';
 import { ArrowRight, ArrowUpRight, Folder, Puzzle, Eye, ThumbsUp } from 'lucide-react';
 
 gsap.registerPlugin(ScrollTrigger);
@@ -340,6 +341,7 @@ const getCompetitionDisplayMeta = (comp: CompetitionItem, _fallbackIndex: number
 export const HomeView06: React.FC = () => {
   const {
     setActiveTab,
+    setMarketplaceTab,
     posts,
     communityBoards,
     competitions,
@@ -1687,15 +1689,20 @@ export const HomeView06: React.FC = () => {
                 <span className="text-[12px] font-mono text-[#999999]">
                   安全审计 · 极速交付
                 </span>
-                <a
-                  href={`${typeof window !== 'undefined' ? window.location.pathname : '/'}?standalone=marketplace`}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="px-5 py-2.5 bg-transparent hover:bg-[#FFFFFF] text-[#FFFFFF] hover:text-[#111111] border border-[#FFFFFF]/60 hover:border-[#FFFFFF] text-[13px] font-medium rounded-[4px] inline-flex items-center gap-1.5 transition-colors whitespace-nowrap"
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (getCurrentTheme() === 'minimal') {
+                      setMarketplaceTab('model');
+                    }
+                    setActiveTab('marketplace');
+                    window.scrollTo({ top: 0 });
+                  }}
+                  className="px-5 py-2.5 bg-transparent hover:bg-[#FFFFFF] text-[#FFFFFF] hover:text-[#111111] border border-[#FFFFFF]/60 hover:border-[#FFFFFF] text-[13px] font-medium rounded-[4px] inline-flex items-center gap-1.5 transition-colors whitespace-nowrap cursor-pointer"
                 >
                   <span>进入 AI 集市</span>
                   <ArrowUpRight className="w-4 h-4" />
-                </a>
+                </button>
               </div>
             </div>
           </div>

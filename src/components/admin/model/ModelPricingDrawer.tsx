@@ -55,7 +55,8 @@ export const ModelPricingDrawer: React.FC<ModelPricingDrawerProps> = ({
         direction: 'request',
         modality: 'request',
         unit: 'request',
-        strategy: 'cache'
+        strategy: 'cache',
+        cache: { readPrice: null, writePrice: null, writeTtlPricing: [] }
       });
       return;
     }
@@ -247,7 +248,7 @@ export const ModelPricingDrawer: React.FC<ModelPricingDrawerProps> = ({
             <div className="flex items-center justify-between">
               <span className="text-xs font-bold text-slate-200">策略参数</span>
               <span className="px-2 py-0.5 rounded-full text-[10px] font-medium bg-amber-500/15 border border-amber-500/30 text-amber-300">
-                含缓存定价
+                {unit.direction === 'request' ? '按次定价' : '含缓存定价'}
               </span>
             </div>
 
@@ -277,53 +278,57 @@ export const ModelPricingDrawer: React.FC<ModelPricingDrawerProps> = ({
               )}
             </div>
 
-            {/* 缓存读取单价 */}
-            <div className="space-y-1.5">
-              <label className="block text-xs font-semibold text-slate-300">缓存读取单价</label>
-              <div className="relative flex items-center">
-                <span className="absolute left-3 text-xs text-slate-500 font-mono">$</span>
-                <input
-                  type="number"
-                  step="0.000001"
-                  placeholder="如 0.25（无缓存命中优惠可留空）"
-                  value={unit.cache.readPrice ?? ''}
-                  onChange={(e) =>
-                    update({
-                      cache: {
-                        ...unit.cache,
-                        readPrice: e.target.value === '' ? null : Number(e.target.value)
+            {unit.direction !== 'request' && (
+              <>
+                {/* 缓存读取单价 */}
+                <div className="space-y-1.5">
+                  <label className="block text-xs font-semibold text-slate-300">缓存读取单价</label>
+                  <div className="relative flex items-center">
+                    <span className="absolute left-3 text-xs text-slate-500 font-mono">$</span>
+                    <input
+                      type="number"
+                      step="0.000001"
+                      placeholder="如 0.25（无缓存命中优惠可留空）"
+                      value={unit.cache.readPrice ?? ''}
+                      onChange={(e) =>
+                        update({
+                          cache: {
+                            ...unit.cache,
+                            readPrice: e.target.value === '' ? null : Number(e.target.value)
+                          }
+                        })
                       }
-                    })
-                  }
-                  className={`${inputCls} pl-7 pr-28 font-mono`}
-                />
-                <span className="absolute right-3 text-[11px] text-slate-500">{unitLabelText}</span>
-              </div>
-            </div>
+                      className={`${inputCls} pl-7 pr-28 font-mono`}
+                    />
+                    <span className="absolute right-3 text-[11px] text-slate-500">{unitLabelText}</span>
+                  </div>
+                </div>
 
-            {/* 缓存写入单价 */}
-            <div className="space-y-1.5">
-              <label className="block text-xs font-semibold text-slate-300">缓存写入单价</label>
-              <div className="relative flex items-center">
-                <span className="absolute left-3 text-xs text-slate-500 font-mono">$</span>
-                <input
-                  type="number"
-                  step="0.000001"
-                  placeholder="留空则与普通单价相同"
-                  value={unit.cache.writePrice ?? ''}
-                  onChange={(e) =>
-                    update({
-                      cache: {
-                        ...unit.cache,
-                        writePrice: e.target.value === '' ? null : Number(e.target.value)
+                {/* 缓存写入单价 */}
+                <div className="space-y-1.5">
+                  <label className="block text-xs font-semibold text-slate-300">缓存写入单价</label>
+                  <div className="relative flex items-center">
+                    <span className="absolute left-3 text-xs text-slate-500 font-mono">$</span>
+                    <input
+                      type="number"
+                      step="0.000001"
+                      placeholder="留空则与普通单价相同"
+                      value={unit.cache.writePrice ?? ''}
+                      onChange={(e) =>
+                        update({
+                          cache: {
+                            ...unit.cache,
+                            writePrice: e.target.value === '' ? null : Number(e.target.value)
+                          }
+                        })
                       }
-                    })
-                  }
-                  className={`${inputCls} pl-7 pr-28 font-mono`}
-                />
-                <span className="absolute right-3 text-[11px] text-slate-500">{unitLabelText}</span>
-              </div>
-            </div>
+                      className={`${inputCls} pl-7 pr-28 font-mono`}
+                    />
+                    <span className="absolute right-3 text-[11px] text-slate-500">{unitLabelText}</span>
+                  </div>
+                </div>
+              </>
+            )}
 
             {validation.warnings.length > 0 && (
               <div className="p-2.5 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-300 text-xs flex items-center gap-2">

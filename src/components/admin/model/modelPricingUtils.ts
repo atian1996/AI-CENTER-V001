@@ -352,10 +352,11 @@ export const createDefaultPricingUnit = (
 
 export const renderUnitPreview = (u: ModelPricingUnit): string => {
   const pl = priceUnitLabel(u.unit);
-  const prefix =
-    u.direction === 'request'
-      ? '每次请求'
-      : `${MODALITY_LABELS[u.modality] || ''}${u.direction === 'input' ? '输入' : '输出'}`;
+  if (u.direction === 'request') {
+    return `每次请求：$${fmtPrice(u.price)} ${pl}`;
+  }
+
+  const prefix = `${MODALITY_LABELS[u.modality] || ''}${u.direction === 'input' ? '输入' : '输出'}`;
 
   const parts: string[] = [`普通 $${fmtPrice(u.price)}`];
   if (u.cache?.readPrice != null) {
@@ -390,6 +391,10 @@ export const validatePricingUnit = (
         ? '请填写有效的普通输出单价'
         : '请填写有效的普通输入单价'
     );
+  }
+
+  if (u.direction === 'request') {
+    return { errors, warnings };
   }
 
   if (u.cache.readPrice != null && u.cache.readPrice < 0) {
