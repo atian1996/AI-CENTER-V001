@@ -4,14 +4,15 @@ import { WorkspaceSubTab } from '../../types';
 import { 
   FolderGit2, 
   CheckSquare, 
-  PhoneCall, 
+  FileText, 
   Key, 
   Bell, 
   Wallet,
   User,
   Cpu,
   Trophy,
-  MessageSquare
+  MessageSquare,
+  BarChart3
 } from 'lucide-react';
 
 import { WorkspaceHeader } from './WorkspaceHeader';
@@ -23,6 +24,7 @@ import { WorkspaceCompetitions } from './WorkspaceCompetitions';
 import { WorkspaceCommunity } from './WorkspaceCommunity';
 import { WorkspaceCalls } from './WorkspaceCalls';
 import { WorkspaceApiKeys } from './WorkspaceApiKeys';
+import { WorkspaceDashboard } from './WorkspaceDashboard';
 import { WorkspaceNotifications } from './WorkspaceNotifications';
 import { WorkspaceSettings } from './WorkspaceSettings';
 
@@ -36,8 +38,9 @@ export const WorkspaceView: React.FC = () => {
     { id: 'compute', label: '我的算力', icon: <Cpu className="w-4 h-4" /> },
     { id: 'competitions', label: '我的赛事', icon: <Trophy className="w-4 h-4" /> },
     { id: 'community', label: '我的社区', icon: <MessageSquare className="w-4 h-4" /> },
-    { id: 'calls', label: '我的调用', icon: <PhoneCall className="w-4 h-4" /> },
-    { id: 'apikeys', label: 'API Key管理', icon: <Key className="w-4 h-4" /> },
+    { id: 'apikeys', label: 'API密钥', icon: <Key className="w-4 h-4" /> },
+    { id: 'calls', label: '使用日志', icon: <FileText className="w-4 h-4" /> },
+    { id: 'dashboard', label: '数据看板', icon: <BarChart3 className="w-4 h-4" /> },
     { id: 'notifications', label: '通知中心', icon: <Bell className="w-4 h-4" />, badge: unreadCount },
     { id: 'settings', label: '我的资料', icon: <User className="w-4 h-4" /> },
   ];
@@ -102,6 +105,7 @@ export const WorkspaceView: React.FC = () => {
           {workspaceSubTab === 'community' && <WorkspaceCommunity />}
           {workspaceSubTab === 'calls' && <WorkspaceCalls />}
           {workspaceSubTab === 'apikeys' && <WorkspaceApiKeys />}
+          {workspaceSubTab === 'dashboard' && <WorkspaceDashboard />}
           {workspaceSubTab === 'notifications' && <WorkspaceNotifications />}
           {workspaceSubTab === 'settings' && <WorkspaceSettings />}
         </main>

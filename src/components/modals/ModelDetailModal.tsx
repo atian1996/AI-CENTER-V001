@@ -1,5 +1,11 @@
 import React, { useState } from 'react';
+import Markdown from 'react-markdown';
 import { ModelItem } from '../../types';
+import {
+  MODEL_TYPE_LABELS,
+  inferModelType,
+  normalizeVendorDisplay
+} from '../admin/model/modelPricingUtils';
 import { 
   X, 
   Copy, 
@@ -40,7 +46,10 @@ export const ModelDetailModal: React.FC<ModelDetailModalProps> = ({
 
   if (!isOpen || !model) return null;
 
-  const modelCode = model.modelCodeName || `${model.vendor.toLowerCase()}-${model.name.toLowerCase().replace(/\s+/g, '-')}`;
+  const modelCode = model.id || model.modelCodeName || `${model.vendor.toLowerCase()}-${model.name.toLowerCase().replace(/\s+/g, '-')}`;
+  const vendorDisplay = normalizeVendorDisplay(model.vendor || model.author);
+  const modelTypeLabel = MODEL_TYPE_LABELS[inferModelType(model)] || '对话/补全';
+  const endpointUrl = model.apiUrl || 'https://api.example.com/v1';
 
   const handleCopyModelCode = () => {
     navigator.clipboard.writeText(modelCode);
@@ -130,26 +139,27 @@ main();`;
         <div className="p-6 border-b border-slate-200/80 bg-slate-50/50 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="space-y-2">
             <div className="flex items-center gap-3">
-              <div className="w-9 h-9 rounded-xl bg-slate-900 text-white flex items-center justify-center font-black text-sm shadow-xs">
-                {model.vendor.slice(0, 1)}
-              </div>
+              {model.logo ? (
+                <img
+                  src={model.logo}
+                  alt={model.name}
+                  className="w-9 h-9 rounded-xl object-cover border border-slate-200 bg-white shrink-0"
+                />
+              ) : (
+                <div className="w-9 h-9 rounded-xl bg-slate-900 text-white flex items-center justify-center font-black text-sm shadow-xs shrink-0">
+                  {vendorDisplay.slice(0, 1)}
+                </div>
+              )}
               <h2 className="text-xl font-black text-slate-900 tracking-tight">
-                {model.vendor}: {model.name}
+                {vendorDisplay}: {model.name}
               </h2>
-              <button
-                onClick={() => {
-                  onClose();
-                  onOpenTryout(model);
-                }}
-                className="px-4 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-extrabold shadow-sm flex items-center gap-1.5 transition cursor-pointer"
-              >
-                <Play className="w-3.5 h-3.5 fill-white" />
-                <span>体验</span>
-              </button>
+              <span className="px-2.5 py-0.5 rounded-lg text-[11px] font-bold bg-indigo-50 text-indigo-700 border border-indigo-100">
+                {modelTypeLabel}
+              </span>
             </div>
             
             <div className="flex items-center gap-2 text-xs text-slate-500 font-medium">
-              <span>提供商: {model.author || model.vendor}</span>
+              <span>供应商: {vendorDisplay}</span>
               <span>·</span>
               <span className="font-mono bg-white px-2.5 py-0.5 rounded-lg text-slate-700 border border-slate-200/80 flex items-center gap-1.5 font-bold shadow-2xs">
                 <span>{modelCode}</span>
@@ -163,11 +173,11 @@ main();`;
             <div className="flex flex-wrap items-center gap-2 pt-0.5">
               {model.contextLength && (
                 <span className="px-2.5 py-0.5 rounded-lg text-[11px] font-bold bg-indigo-50 text-indigo-700 border border-indigo-100 font-mono">
-                  上下文 {model.contextLength}
+                  上下文窗口 {model.contextLength}
                 </span>
               )}
               <span className="px-2.5 py-0.5 rounded-lg text-[11px] font-bold bg-slate-100 text-slate-600 border border-slate-200">
-                {model.inputModalities?.join('、') || '文本'} → {model.outputModalities?.join('、') || '文本'}
+                {(model.inputModalities || ['文本']).map(m => (m === '图像' ? '图片' : m)).join('、')} → {(model.outputModalities || ['文本']).map(m => (m === '图像' ? '图片' : m)).join('、')}
               </span>
             </div>
           </div>
@@ -227,10 +237,10 @@ main();`;
                 {/* Provider Card Header */}
                 <div className="p-4 bg-slate-50/80 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <div className="flex items-center gap-3">
-                    <span className="font-extrabold text-slate-900 text-sm">{model.vendor}</span>
+                    <span className="font-extrabold text-slate-900 text-sm">{vendorDisplay}</span>
                     <div className="flex items-center gap-1.5 text-[10px]">
                       <span className="px-2.5 py-0.5 rounded-md bg-slate-200/70 text-slate-800 font-bold font-mono">
-                        {model.protocol || 'OpenAI Completions'}
+                        {endpointUrl}
                       </span>
                     </div>
                   </div>
@@ -431,8 +441,8 @@ main();`;
 
               {/* 后台可配置的 Markdown API文档内容 */}
               {model.apiDocContent && (
-                <div className="p-4 rounded-2xl border border-slate-200/90 bg-slate-900 text-slate-200 font-mono text-xs whitespace-pre-wrap leading-relaxed shadow-xs overflow-x-auto max-h-80 overflow-y-auto">
-                  {model.apiDocContent}
+                <div className="p-4 rounded-2xl border border-slate-200/90 bg-slate-50 text-slate-700 prose prose-slate max-w-none text-xs leading-relaxed shadow-xs overflow-x-auto max-h-80 overflow-y-auto">
+                  <Markdown>{model.apiDocContent}</Markdown>
                 </div>
               )}
 
@@ -488,22 +498,10 @@ main();`;
           <div className="flex items-center gap-3">
             <button
               onClick={onClose}
-              className="px-4 py-2 rounded-xl bg-slate-200/80 hover:bg-slate-300 text-slate-700 font-bold text-xs transition cursor-pointer"
+              className="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs transition cursor-pointer"
             >
               关闭
             </button>
-            {model.typeTag === '文本' && (
-              <button
-                onClick={() => {
-                  onClose();
-                  onOpenTryout(model);
-                }}
-                className="px-5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-extrabold text-xs shadow-md shadow-indigo-500/20 flex items-center gap-1.5 transition cursor-pointer"
-              >
-                <MessageSquare className="w-4 h-4" />
-                <span>立即体验此模型</span>
-              </button>
-            )}
           </div>
         </div>
 

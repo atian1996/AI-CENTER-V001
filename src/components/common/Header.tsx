@@ -48,6 +48,7 @@ export const Header: React.FC = () => {
     markAllNotificationsRead,
     markNotificationsAsRead,
     openRechargeModal,
+    setMarketplaceTab,
     setWorkspaceSubTab,
     enterAdminMode,
     showToast
@@ -101,7 +102,7 @@ export const Header: React.FC = () => {
   const handleToggleTheme = () => {
     const nextTheme = toggleTheme();
     setTheme(nextTheme);
-    if (nextTheme === 'minimal' && (activeTab === 'marketplace' || activeTab === 'compute')) {
+    if (nextTheme === 'minimal' && activeTab === 'compute') {
       setActiveTab('home');
     }
     showToast(nextTheme === 'minimal' ? '已切换至「极简科技风」主题' : '已切换回「当前默认风格」主题');
@@ -139,8 +140,20 @@ export const Header: React.FC = () => {
     { id: 'community', label: '社区', icon: <Users className="w-4 h-4" /> },
   ];
 
+  const minimalNavOrder: MainTabType[] = [
+    'home',
+    'marketplace',
+    'training',
+    'creative',
+    'tasks',
+    'community',
+    'trial'
+  ];
+
   const visibleNavItems = theme === 'minimal'
-    ? navItems.filter(item => item.id !== 'marketplace' && item.id !== 'compute')
+    ? minimalNavOrder
+        .map(id => navItems.find(item => item.id === id))
+        .filter((item): item is { id: MainTabType; label: string; icon: React.ReactNode } => Boolean(item))
     : navItems;
 
   return (
@@ -166,7 +179,12 @@ export const Header: React.FC = () => {
             return (
               <button
                 key={item.id}
-                onClick={() => setActiveTab(item.id)}
+                onClick={() => {
+                  if (theme === 'minimal' && item.id === 'marketplace') {
+                    setMarketplaceTab('model');
+                  }
+                  setActiveTab(item.id);
+                }}
                 className={`theme-nav-item relative px-2.5 xl:px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer ${
                   isActive
                     ? 'theme-nav-active'

@@ -1,21 +1,40 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { useApp } from '../../context/AppContext';
 import { MarketplaceSubTab } from '../../types';
+import { AppTheme, getCurrentTheme, subscribeThemeChange } from '../../utils/themeManager';
 import { AgentStore } from './AgentStore';
 import { ModelSquare } from './ModelSquare';
 import { DatasetSquare } from './DatasetSquare';
 import { SkillMarket } from './SkillMarket';
-import { Bot, Cpu, Database, Zap, Store } from 'lucide-react';
+import { Bot, Cpu, Database, Zap } from 'lucide-react';
 
 export const MarketplaceView: React.FC = () => {
   const { marketplaceTab, setMarketplaceTab } = useApp();
+  const [theme, setTheme] = useState<AppTheme>(() => getCurrentTheme());
 
-  const tabs: { id: MarketplaceSubTab; label: string; icon: React.ReactNode }[] = [
+  useEffect(() => {
+    setTheme(getCurrentTheme());
+    return subscribeThemeChange((nextTheme) => {
+      setTheme(nextTheme);
+    });
+  }, []);
+
+  useEffect(() => {
+    if (theme === 'minimal' && marketplaceTab === 'agent') {
+      setMarketplaceTab('model');
+    }
+  }, [theme, marketplaceTab, setMarketplaceTab]);
+
+  const allTabs: { id: MarketplaceSubTab; label: string; icon: React.ReactNode }[] = [
     { id: 'agent', label: 'Agent 商店', icon: <Bot className="w-4 h-4" /> },
     { id: 'model', label: '模型广场', icon: <Cpu className="w-4 h-4" /> },
     { id: 'dataset', label: '数据集广场', icon: <Database className="w-4 h-4" /> },
     { id: 'skill', label: 'Skill 插件市场', icon: <Zap className="w-4 h-4" /> },
   ];
+
+  const tabs = theme === 'minimal' ? allTabs.filter(t => t.id !== 'agent') : allTabs;
+  const effectiveTab: MarketplaceSubTab =
+    theme === 'minimal' && marketplaceTab === 'agent' ? 'model' : marketplaceTab;
 
   return (
     <div className="w-full max-w-[1320px] mx-auto space-y-6 animate-fade-in pb-16 pt-2 select-none antialiased">
@@ -27,14 +46,16 @@ export const MarketplaceView: React.FC = () => {
             AI集市
           </h1>
           <p className="text-[14px] text-[var(--text-sub)] leading-[1.6]">
-            一站式检索与体验 Agent 智能体、大模型底座、高质行业数据集与开放 Skill 插件。
+            {theme === 'minimal'
+              ? '一站式检索与体验大模型底座、高质行业数据集与开放 Skill 插件。'
+              : '一站式检索与体验 Agent 智能体、大模型底座、高质行业数据集与开放 Skill 插件。'}
           </p>
         </div>
 
         {/* Sub Tab Switcher */}
         <div className="flex flex-wrap items-center gap-2 shrink-0">
           {tabs.map(t => {
-            const isActive = marketplaceTab === t.id;
+            const isActive = effectiveTab === t.id;
             return (
               <button
                 key={t.id}
@@ -54,10 +75,10 @@ export const MarketplaceView: React.FC = () => {
       </header>
 
       {/* Render Selected Tab */}
-      {marketplaceTab === 'agent' && <AgentStore />}
-      {marketplaceTab === 'model' && <ModelSquare />}
-      {marketplaceTab === 'dataset' && <DatasetSquare />}
-      {marketplaceTab === 'skill' && <SkillMarket />}
+      {effectiveTab === 'agent' && <AgentStore />}
+      {effectiveTab === 'model' && <ModelSquare />}
+      {effectiveTab === 'dataset' && <DatasetSquare />}
+      {effectiveTab === 'skill' && <SkillMarket />}
 
     </div>
   );

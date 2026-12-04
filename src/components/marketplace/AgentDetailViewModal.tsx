@@ -499,7 +499,7 @@ while (true) {
                   <div>
                     <h5 className="font-bold text-slate-900">获取 API Key 密钥</h5>
                     <p className="text-slate-500 text-[11px] mt-0.5">
-                      前往系统【个人工作台】的【API Key管理】板块，一键生成专属调用密钥，并将其妥善保存在您的服务器环境变量中。
+                      前往系统【个人工作台】的【API密钥】板块，一键生成专属调用密钥，并将其妥善保存在您的服务器环境变量中。
                     </p>
                   </div>
                 </div>

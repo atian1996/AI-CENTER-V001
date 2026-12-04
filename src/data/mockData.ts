@@ -2906,30 +2906,94 @@ export const mockGpuPricings: GpuPricing[] = [
 
 export const mockFeedPosts: FeedPost[] = mockFeedPostsAllExpanded;
 
+const nowMinusMs = (ms: number): string => {
+  const d = new Date(Date.now() - ms);
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+};
+
 export const mockApiKeys: ApiKeyItem[] = [
   {
     id: 'key_01',
-    name: '生产环境 Agent 专属 Key',
-    prefix: 'qj_live_8f3a9...',
-    scope: 'Full Access',
-    dailyLimit: 10000,
-    usedToday: 1420,
-    totalCalls: 45200,
-    createdAt: '2026-06-01',
-    lastUsedAt: '5分钟前',
-    status: 'active'
+    name: 'test1',
+    keySecret: 'sk-tGkx9M4pL8qR2vN7wB5cJ1hF6yD3zFsh',
+    status: 'enabled',
+    unlimitedQuota: true,
+    remainQuota: 0,
+    usedQuota: 0,
+    group: 'vip',
+    models: [],
+    ipAllowlist: [],
+    allowQueryUserQuota: true,
+    createdAt: nowMinusMs(6 * 60 * 1000),
+    lastUsedAt: nowMinusMs(6 * 60 * 1000),
+    expiredAt: null
   },
   {
     id: 'key_02',
-    name: '测试环境 Test Key',
-    prefix: 'qj_test_3b11c...',
-    scope: 'Read Only',
-    dailyLimit: 2000,
-    usedToday: 320,
-    totalCalls: 8900,
-    createdAt: '2026-07-15',
-    lastUsedAt: '2小时前',
-    status: 'active'
+    name: 'test2',
+    keySecret: 'sk-z7JD4kP9mW2xT6nQ8rV1bH5sC3fpdub',
+    status: 'enabled',
+    unlimitedQuota: false,
+    remainQuota: 100,
+    usedQuota: 0,
+    group: 'default',
+    models: [],
+    ipAllowlist: [],
+    allowQueryUserQuota: true,
+    createdAt: nowMinusMs(4 * 24 * 60 * 60 * 1000),
+    lastUsedAt: nowMinusMs(4 * 24 * 60 * 60 * 1000),
+    expiredAt: null
+  },
+  {
+    id: 'key_03',
+    name: 'prod-agent-gateway',
+    keySecret: 'sk-a9Km2Q7vL4pX8nR1wC6bT3jF5yH8eM2q',
+    status: 'enabled',
+    unlimitedQuota: false,
+    remainQuota: 64.5,
+    usedQuota: 35.5,
+    group: 'auto',
+    autoGroupOrder: ['vip', 'default'],
+    crossGroupRetry: true,
+    models: ['DeepSeek-R1-Distill-70B', 'Qwen2.5-72B-Instruct', 'Gemini 3.6 Flash'],
+    ipAllowlist: ['192.168.1.0/24', '10.0.12.88'],
+    allowQueryUserQuota: true,
+    createdAt: nowMinusMs(12 * 24 * 60 * 60 * 1000),
+    lastUsedAt: nowMinusMs(25 * 60 * 1000),
+    expiredAt: nowMinusMs(-30 * 24 * 60 * 60 * 1000)
+  },
+  {
+    id: 'key_04',
+    name: 'ci-staging-runner',
+    keySecret: 'sk-p3Nb8V5cX1zK9mL4qR7wT2yF6hJ4uD9k',
+    status: 'disabled',
+    unlimitedQuota: false,
+    remainQuota: 18.2,
+    usedQuota: 1.8,
+    group: '',
+    models: ['Qwen2.5-72B-Instruct'],
+    ipAllowlist: [],
+    allowQueryUserQuota: false,
+    createdAt: nowMinusMs(19 * 24 * 60 * 60 * 1000),
+    lastUsedAt: nowMinusMs(8 * 24 * 60 * 60 * 1000),
+    expiredAt: null
+  },
+  {
+    id: 'key_05',
+    name: 'temp-hackathon-demo',
+    keySecret: 'sk-x5Wq1R8nM3vB7kP2cT9jL4hF6yD2gS7n',
+    status: 'expired',
+    unlimitedQuota: false,
+    remainQuota: 10,
+    usedQuota: 0,
+    group: 'default',
+    models: [],
+    ipAllowlist: [],
+    allowQueryUserQuota: true,
+    createdAt: nowMinusMs(40 * 24 * 60 * 60 * 1000),
+    lastUsedAt: nowMinusMs(35 * 24 * 60 * 60 * 1000),
+    expiredAt: nowMinusMs(2 * 24 * 60 * 60 * 1000)
   }
 ];
 
@@ -3021,6 +3085,66 @@ export const mockSystemAnnouncements = [
 ];
 
 export const mockAccountTransactions: AccountTransaction[] = [
+  {
+    id: 'tx_model_001',
+    time: '12-02 17:45',
+    type: '消费',
+    category: 'expense',
+    detail: '模型调用-glm-5.3-flash (API按量 · 245.6K Tokens)',
+    amountText: '-¥0.61',
+    balanceChangeText: '¥200.61→¥200.00',
+    status: '成功',
+    scene: '模型调用',
+    productName: 'glm-5.3-flash · API按量调用',
+    rmbAmount: -0.61,
+    rmbBalanceAfter: 200.00,
+    pointsAmount: 0
+  },
+  {
+    id: 'tx_model_002',
+    time: '12-02 16:20',
+    type: '消费',
+    category: 'expense',
+    detail: '模型调用-claude-fable-5 (API按量 · 42.8K Tokens)',
+    amountText: '-¥1.25',
+    balanceChangeText: '¥201.86→¥200.61',
+    status: '成功',
+    scene: '模型调用',
+    productName: 'claude-fable-5 · API按量调用',
+    rmbAmount: -1.25,
+    rmbBalanceAfter: 200.61,
+    pointsAmount: 0
+  },
+  {
+    id: 'tx_model_003',
+    time: '12-02 14:12',
+    type: '消费',
+    category: 'expense',
+    detail: '模型调用-deepseek-v4-flash (API按量 · 128.4K Tokens)',
+    amountText: '-¥0.42',
+    balanceChangeText: '¥202.28→¥201.86',
+    status: '成功',
+    scene: '模型调用',
+    productName: 'deepseek-v4-flash · API按量调用',
+    rmbAmount: -0.42,
+    rmbBalanceAfter: 201.86,
+    pointsAmount: 0
+  },
+  {
+    id: 'tx_model_004',
+    time: '12-01 21:08',
+    type: '消费',
+    category: 'expense',
+    detail: '模型调用-gpt-5.6-sol (API按量 · 86.2K Tokens)',
+    amountText: '-¥0.88',
+    balanceChangeText: '¥203.16→¥202.28',
+    status: '成功',
+    scene: '模型调用',
+    productName: 'gpt-5.6-sol · API按量调用',
+    rmbAmount: -0.88,
+    rmbBalanceAfter: 202.28,
+    pointsAmount: 0
+  },
   {
     id: 'tx_001',
     time: '08-24 14:30',

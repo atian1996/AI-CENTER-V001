@@ -1,0 +1,1510 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>添加模型 - 模型定价配置</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --primary:#2563eb;--primary-hover:#1d4ed8;--danger:#dc2626;--warning:#d97706;--success:#16a34a;
+  --g50:#f9fafb;--g100:#f3f4f6;--g200:#e5e7eb;--g300:#d1d5db;--g400:#9ca3af;--g500:#6b7280;--g600:#4b5563;--g700:#374151;--g800:#1f2937;--g900:#111827;
+  --radius:8px;--shadow:0 1px 3px rgba(0,0,0,.1),0 1px 2px rgba(0,0,0,.06);--shadow-lg:0 10px 25px rgba(0,0,0,.15);
+}
+body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;background:var(--g50);color:var(--g800);font-size:14px;line-height:1.5}
+.hidden{display:none!important}
+button{font-family:inherit;cursor:pointer}
+input,select,textarea{font-family:inherit;font-size:14px}
+
+/* 顶部栏 */
+.topbar{display:flex;align-items:center;justify-content:space-between;padding:12px 24px;background:#fff;border-bottom:1px solid var(--g200);position:sticky;top:0;z-index:50}
+.breadcrumb{font-size:13px;color:var(--g500)}
+.breadcrumb span{color:var(--g800);font-weight:500}
+.topbar-right{display:flex;align-items:center;gap:16px}
+.save-status{font-size:13px;color:var(--g500);display:flex;align-items:center;gap:6px}
+.save-status::before{content:'';width:8px;height:8px;border-radius:50%;background:var(--success)}
+.save-status.dirty{color:var(--warning)}
+.save-status.dirty::before{background:var(--warning)}
+
+/* 按钮 */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:8px 16px;border-radius:6px;border:1px solid transparent;font-size:14px;font-weight:500;transition:all .15s;white-space:nowrap}
+.btn-primary{background:var(--primary);color:#fff}
+.btn-primary:hover{background:var(--primary-hover)}
+.btn-secondary{background:#fff;color:var(--g700);border-color:var(--g300)}
+.btn-secondary:hover{background:var(--g50)}
+.btn-ghost{background:transparent;color:var(--g600)}
+.btn-ghost:hover{background:var(--g100)}
+.btn-danger{background:var(--danger);color:#fff}
+.btn-danger:hover{background:#b91c1c}
+.btn-sm{padding:4px 10px;font-size:13px}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+.icon-btn{background:transparent;border:none;font-size:20px;color:var(--g500);width:32px;height:32px;border-radius:6px;display:inline-flex;align-items:center;justify-content:center}
+.icon-btn:hover{background:var(--g100);color:var(--g800)}
+
+/* 错误汇总 */
+.error-summary{margin:16px 24px 0;background:#fef2f2;border:1px solid #fecaca;border-radius:var(--radius);overflow:hidden}
+.error-summary-header{display:flex;align-items:center;gap:10px;padding:12px 16px;cursor:pointer;font-weight:500;color:var(--danger)}
+.error-summary-header .icon{width:20px;height:20px;border-radius:50%;background:var(--danger);color:#fff;display:inline-flex;align-items:center;justify-content:center;font-size:13px;flex-shrink:0}
+.error-summary-header .chevron{margin-left:auto;transition:transform .2s}
+.error-summary-header.open .chevron{transform:rotate(180deg)}
+.error-summary-body{padding:0 16px 12px;max-height:240px;overflow:auto}
+.err-item{display:flex;gap:10px;padding:6px 0;font-size:13px;color:var(--g700);border-top:1px dashed #fecaca}
+.err-item.warn{color:var(--warning)}
+.err-item .loc{margin-left:auto;color:var(--primary);cursor:pointer;white-space:nowrap;font-size:12px}
+
+/* 主布局 */
+.main-layout{display:grid;grid-template-columns:180px minmax(0,1fr) 360px;gap:24px;padding:24px;max-width:1600px;margin:0 auto;align-items:start}
+.anchor-nav{position:sticky;top:80px;display:flex;flex-direction:column;gap:4px}
+.anchor{padding:8px 12px;border-radius:6px;color:var(--g600);text-decoration:none;font-size:13px;border-left:3px solid transparent}
+.anchor:hover{background:var(--g100)}
+.anchor.active{color:var(--primary);background:#eff6ff;border-left-color:var(--primary);font-weight:500}
+.form-main{min-width:0;display:flex;flex-direction:column;gap:20px}
+
+/* 卡片 */
+.card{background:#fff;border-radius:var(--radius);box-shadow:var(--shadow);padding:20px 24px}
+.card-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;flex-wrap:wrap;gap:12px}
+.card-title{font-size:16px;font-weight:600;color:var(--g900);display:flex;align-items:center;gap:8px}
+.card-title .badge{background:var(--g100);color:var(--g600);font-size:12px;padding:2px 8px;border-radius:10px;font-weight:500}
+.card-actions{display:flex;gap:8px}
+.hint{font-size:13px;color:var(--g500)}
+
+/* 表单 */
+.form-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.field{display:flex;flex-direction:column;gap:6px}
+.field.span-2{grid-column:span 2}
+.field label{font-size:13px;font-weight:500;color:var(--g700)}
+.field label.required::after{content:' *';color:var(--danger)}
+.field .control{position:relative;display:flex;align-items:center}
+.field input[type=text],.field input[type=number],.field input[type=url],.field select,.field textarea{width:100%;padding:8px 10px;border:1px solid var(--g300);border-radius:6px;background:#fff;color:var(--g800);transition:border-color .15s}
+.field input:focus,.field select:focus,.field textarea:focus{outline:none;border-color:var(--primary);box-shadow:0 0 0 3px rgba(37,99,235,.1)}
+.field textarea{resize:vertical;min-height:60px}
+.field .suffix{position:absolute;right:10px;font-size:13px;color:var(--g400);pointer-events:none}
+.field .suffix + input{padding-right:60px}
+.field-hint{font-size:12px;color:var(--g400)}
+.field-error{font-size:12px;color:var(--danger);min-height:0}
+.field-error:empty{display:none}
+.checkbox-group{display:flex;flex-wrap:wrap;gap:8px 16px}
+.checkbox-group label{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:400;color:var(--g700);cursor:pointer}
+.tag-select{display:flex;flex-wrap:wrap;gap:6px}
+.tag-chip{padding:5px 12px;border:1px solid var(--g300);border-radius:16px;font-size:13px;color:var(--g600);cursor:pointer;user-select:none;transition:all .15s}
+.tag-chip:hover{border-color:var(--primary);color:var(--primary)}
+.tag-chip.active{background:#eff6ff;border-color:var(--primary);color:var(--primary);font-weight:500}
+
+/* 计价单元列表 */
+.pu-table{width:100%;border-collapse:collapse;font-size:13px}
+.pu-table th{text-align:left;padding:8px 10px;color:var(--g500);font-weight:500;font-size:12px;border-bottom:1px solid var(--g200);white-space:nowrap}
+.pu-table td{padding:10px;border-bottom:1px solid var(--g100);vertical-align:middle}
+.pu-row{cursor:pointer;transition:background .1s}
+.pu-row:hover{background:var(--g50)}
+.pu-row.disabled{opacity:.55}
+.pu-row.has-error td:first-child{box-shadow:inset 3px 0 0 var(--danger)}
+.pu-row.dragging{opacity:.4}
+.pu-row.drag-over{background:#eff6ff;box-shadow:inset 0 2px 0 var(--primary)}
+.drag-handle{cursor:grab;color:var(--g400);font-size:16px;user-select:none}
+.pu-actions{display:flex;gap:4px;justify-content:flex-end}
+.pu-actions .icon-btn{font-size:14px;width:28px;height:28px}
+.pu-summary{color:var(--g600);max-width:280px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.badge{display:inline-block;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:500;white-space:nowrap}
+.badge-input{background:#dbeafe;color:#1e40af}
+.badge-output{background:#dcfce7;color:#166534}
+.badge-request{background:#ffedd5;color:#9a3412}
+.badge-modality{background:var(--g100);color:var(--g600)}
+.badge-unit{background:#f3e8ff;color:#6b21a8}
+.badge-strategy{background:#fef3c7;color:#92400e}
+.badge-disabled{background:var(--g200);color:var(--g500)}
+.badge-error{background:#fee2e2;color:#991b1b}
+.status-dot{display:inline-flex;align-items:center;gap:5px;font-size:12px;color:var(--g500)}
+.status-dot::before{content:'';width:7px;height:7px;border-radius:50%;background:var(--success)}
+.status-dot.err::before{background:var(--danger)}
+.status-dot.off::before{background:var(--g400)}
+
+/* Switch */
+.switch{position:relative;display:inline-block;width:36px;height:20px;flex-shrink:0}
+.switch input{opacity:0;width:0;height:0}
+.switch span{position:absolute;inset:0;background:var(--g300);border-radius:20px;transition:.2s;cursor:pointer}
+.switch span::before{content:'';position:absolute;width:16px;height:16px;left:2px;top:2px;background:#fff;border-radius:50%;transition:.2s}
+.switch input:checked + span{background:var(--primary)}
+.switch input:checked + span::before{transform:translateX(16px)}
+
+/* 空状态 */
+.empty-state{text-align:center;padding:40px 20px;color:var(--g500)}
+.empty-state .big{font-size:32px;margin-bottom:8px}
+.empty-state p{margin-bottom:16px;font-size:13px}
+.empty-actions{display:flex;gap:8px;justify-content:center}
+
+/* 预览面板 */
+.preview-panel{position:sticky;top:80px;background:#fff;border-radius:var(--radius);box-shadow:var(--shadow);padding:18px;max-height:calc(100vh - 100px);display:flex;flex-direction:column}
+.preview-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:4px}
+.preview-header h3{font-size:15px;font-weight:600}
+.preview-subtitle{font-size:12px;color:var(--g400);margin-bottom:14px}
+#previewContent{overflow-y:auto;flex:1;display:flex;flex-direction:column;gap:10px}
+.preview-empty{color:var(--g400);font-size:13px;text-align:center;padding:30px 10px}
+.preview-card{background:var(--g50);border:1px solid var(--g200);border-radius:var(--radius);padding:12px;transition:all .15s;cursor:pointer}
+.preview-card:hover{border-color:var(--primary)}
+.preview-card.disabled{opacity:.5}
+.preview-card.has-error{border-color:#fca5a5;background:#fef2f2}
+.preview-card-badges{display:flex;flex-wrap:wrap;gap:4px;margin-bottom:8px}
+.preview-main{font-size:13px;color:var(--g700);line-height:1.6}
+.preview-error{font-size:12px;color:var(--danger);margin-top:6px}
+
+/* 底部操作栏 */
+.bottom-bar{display:flex;align-items:center;justify-content:space-between;padding:16px 0;border-top:1px solid var(--g200);margin-top:8px}
+.bottom-bar-right{display:flex;gap:8px}
+
+/* 抽屉 */
+.drawer-overlay{position:fixed;inset:0;background:rgba(0,0,0,.4);z-index:100}
+.drawer{position:fixed;top:0;right:0;bottom:0;width:720px;max-width:100%;background:#fff;z-index:101;display:flex;flex-direction:column;box-shadow:var(--shadow-lg)}
+.drawer-header{display:flex;align-items:flex-start;justify-content:space-between;padding:18px 24px;border-bottom:1px solid var(--g200)}
+.drawer-header h2{font-size:17px;font-weight:600}
+.drawer-subtitle{font-size:12px;color:var(--g400);margin-top:2px}
+.drawer-body{flex:1;overflow-y:auto;padding:20px 24px;display:flex;flex-direction:column;gap:20px}
+.drawer-group{border:1px solid var(--g200);border-radius:var(--radius);padding:16px;display:flex;flex-direction:column;gap:14px}
+.drawer-group-title{font-size:13px;font-weight:600;color:var(--g800);margin-bottom:-2px}
+.drawer-footer{display:flex;align-items:center;justify-content:space-between;padding:14px 24px;border-top:1px solid var(--g200);gap:12px;flex-wrap:wrap}
+.drawer-footer-actions{display:flex;align-items:center;gap:8px}
+.drawer-error-count{font-size:12px;color:var(--danger);margin-right:4px}
+.switch-label{display:inline-flex;align-items:center;gap:8px;font-size:13px;color:var(--g600);cursor:pointer}
+
+/* 方向卡片 */
+.direction-cards{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.dir-card{padding:12px;border:1px solid var(--g300);border-radius:var(--radius);background:#fff;text-align:center;font-size:13px;font-weight:500;color:var(--g600);transition:all .15s}
+.dir-card:hover{border-color:var(--primary)}
+.dir-card.active{background:#eff6ff;border-color:var(--primary);color:var(--primary);box-shadow:0 0 0 1px var(--primary)}
+
+/* 输入前缀后缀 */
+.input-suffix{position:relative;display:flex;align-items:center;width:100%}
+.input-suffix input{width:100%;padding:8px 10px;border:1px solid var(--g300);border-radius:6px}
+.input-suffix .prefix{position:absolute;left:10px;color:var(--g400);pointer-events:none}
+.input-suffix .prefix + input{padding-left:22px}
+.input-suffix .postfix{position:absolute;right:10px;color:var(--g400);pointer-events:none;white-space:nowrap;font-size:12px}
+.input-suffix input{padding-right:90px}
+
+/* 动态行 */
+.dyn-list{display:flex;flex-direction:column;gap:8px}
+.dyn-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.dyn-row input[type=number],.dyn-row input[type=text]{width:120px;padding:7px 10px;border:1px solid var(--g300);border-radius:6px}
+.dyn-row .sep{font-size:12px;color:var(--g500);white-space:nowrap}
+.dyn-row .icon-btn{width:26px;height:26px;font-size:15px;flex-shrink:0}
+.radio-group{display:flex;gap:16px;flex-wrap:wrap}
+.radio-group label{display:inline-flex;align-items:center;gap:6px;font-size:13px;color:var(--g700);cursor:pointer;font-weight:400}
+
+/* 弹窗 */
+.modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,.4);z-index:200;display:flex;align-items:center;justify-content:center;padding:20px}
+.modal{background:#fff;border-radius:12px;width:560px;max-width:100%;max-height:85vh;display:flex;flex-direction:column;box-shadow:var(--shadow-lg)}
+.modal-sm{width:420px}
+.modal-header{display:flex;align-items:center;justify-content:space-between;padding:18px 22px;border-bottom:1px solid var(--g200)}
+.modal-header h2{font-size:16px;font-weight:600}
+.modal-body{padding:18px 22px;overflow-y:auto}
+.modal-footer{display:flex;justify-content:flex-end;gap:8px;padding:14px 22px;border-top:1px solid var(--g200)}
+.template-list{display:flex;flex-direction:column;gap:10px}
+.template-card{display:flex;align-items:flex-start;gap:12px;padding:12px 14px;border:1px solid var(--g200);border-radius:var(--radius);cursor:pointer;transition:all .15s}
+.template-card:hover{border-color:var(--primary)}
+.template-card.selected{background:#eff6ff;border-color:var(--primary)}
+.template-card input[type=radio]{margin-top:3px}
+.template-card .t-name{font-weight:600;font-size:13px;margin-bottom:2px}
+.template-card .t-desc{font-size:12px;color:var(--g500)}
+
+/* Toast */
+.toast-container{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);z-index:300;display:flex;flex-direction:column;gap:8px;align-items:center}
+.toast{background:var(--g900);color:#fff;padding:10px 18px;border-radius:8px;font-size:13px;box-shadow:var(--shadow-lg);display:flex;align-items:center;gap:12px;animation:slideUp .2s}
+.toast.success{background:#065f46}
+.toast.error{background:#991b1b}
+.toast .toast-action{color:#93c5fd;font-weight:500;cursor:pointer;white-space:nowrap}
+@keyframes slideUp{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
+
+/* 响应式 */
+@media (max-width:1279px){
+  .main-layout{grid-template-columns:minmax(0,1fr) 320px}
+  .anchor-nav{display:none}
+}
+@media (max-width:1023px){
+  .main-layout{grid-template-columns:1fr;padding:16px}
+  .preview-panel{position:static;max-height:none}
+  .form-grid{grid-template-columns:1fr}
+  .field.span-2{grid-column:span 1}
+  .drawer{width:100%}
+}
+@media (max-width:600px){
+  .topbar{padding:10px 14px}
+  .card{padding:16px}
+  .direction-cards{grid-template-columns:1fr 1fr 1fr}
+}
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="breadcrumb">模型管理 / 模型列表 / <span>添加模型</span></div>
+  <div class="topbar-right">
+    <span class="save-status" id="saveStatus">所有更改已保存</span>
+    <button class="btn btn-ghost btn-sm" id="btnExport">导出配置</button>
+  </div>
+</header>
+
+<div class="error-summary hidden" id="errorSummary">
+  <div class="error-summary-header" id="errorSummaryHeader">
+    <span class="icon">!</span>
+    <span id="errorSummaryText"></span>
+    <span class="chevron">▾</span>
+  </div>
+  <div class="error-summary-body hidden" id="errorSummaryBody"></div>
+</div>
+
+<div class="main-layout">
+  <nav class="anchor-nav">
+    <a href="#section-base" class="anchor active">基础信息</a>
+    <a href="#section-pricing" class="anchor">计价单元</a>
+    <a href="#section-preview" class="anchor">价目预览</a>
+  </nav>
+
+  <main class="form-main">
+    <section id="section-base" class="card">
+      <h2 class="card-title">基础信息</h2>
+      <div class="form-grid" id="baseForm" style="margin-top:16px"></div>
+    </section>
+
+    <section id="section-pricing" class="card">
+      <div class="card-header">
+        <h2 class="card-title">计价单元 <span class="badge" id="puCount">0</span></h2>
+        <div class="card-actions">
+          <button class="btn btn-secondary btn-sm" id="btnTemplate">从模板导入</button>
+          <button class="btn btn-primary btn-sm" id="btnAddUnit">+ 添加计价单元</button>
+        </div>
+      </div>
+      <div id="pricingList"></div>
+    </section>
+
+    <section class="card">
+      <h2 class="card-title">高级调节</h2>
+      <p class="hint" style="margin-top:8px">分组倍率等商业调节配置，作用于计价单元计算出的基准费用之上。此区域为占位示意，实际产品中用于配置用户分组、促销倍率等。</p>
+    </section>
+
+    <div class="bottom-bar">
+      <button class="btn btn-ghost" id="btnCancel">取消</button>
+      <div class="bottom-bar-right">
+        <button class="btn btn-secondary" id="btnDraft">保存草稿</button>
+        <button class="btn btn-primary" id="btnSaveEnable">保存并启用</button>
+      </div>
+    </div>
+  </main>
+
+  <aside class="preview-panel" id="section-preview">
+    <div class="preview-header">
+      <h3>价目预览</h3>
+      <button class="btn btn-ghost btn-sm" id="btnCopyPreview">复制</button>
+    </div>
+    <p class="preview-subtitle">以下为对外展示的价目表样式</p>
+    <div id="previewContent"></div>
+  </aside>
+</div>
+
+<!-- 抽屉 -->
+<div class="drawer-overlay hidden" id="drawerOverlay"></div>
+<aside class="drawer hidden" id="drawer">
+  <div class="drawer-header">
+    <div>
+      <h2 id="drawerTitle">添加计价单元</h2>
+      <p class="drawer-subtitle" id="drawerSubtitle"></p>
+    </div>
+    <button class="icon-btn" id="drawerClose">×</button>
+  </div>
+  <div class="drawer-body" id="drawerBody"></div>
+  <div class="drawer-footer">
+    <label class="switch-label">
+      <input type="checkbox" id="drawerEnabled" checked>
+      <span>启用此计价单元</span>
+    </label>
+    <div class="drawer-footer-actions">
+      <span class="drawer-error-count" id="drawerErrorCount"></span>
+      <button class="btn btn-ghost btn-sm" id="drawerCancel">取消</button>
+      <button class="btn btn-secondary btn-sm" id="drawerSaveContinue">保存并继续添加</button>
+      <button class="btn btn-primary btn-sm" id="drawerSave">保存</button>
+    </div>
+  </div>
+</aside>
+
+<!-- 模板弹窗 -->
+<div class="modal-overlay hidden" id="templateOverlay">
+  <div class="modal">
+    <div class="modal-header">
+      <h2>从模板导入计价单元</h2>
+      <button class="icon-btn" id="templateClose">×</button>
+    </div>
+    <div class="modal-body">
+      <p class="hint" style="margin-bottom:12px">选择模板将追加到当前列表（不影响已有配置）。</p>
+      <div class="template-list" id="templateList"></div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" id="templateCancel">取消</button>
+      <button class="btn btn-primary" id="templateImport">导入</button>
+    </div>
+  </div>
+</div>
+
+<!-- 通用确认弹窗 -->
+<div class="modal-overlay hidden" id="confirmOverlay">
+  <div class="modal modal-sm">
+    <div class="modal-header">
+      <h2 id="confirmTitle">确认</h2>
+    </div>
+    <div class="modal-body" id="confirmBody"></div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" id="confirmCancel">取消</button>
+      <button class="btn btn-danger" id="confirmOk">确认</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast-container" id="toastContainer"></div>
+
+<script>
+/* ========== 工具 ========== */
+const $ = s => document.querySelector(s);
+const $$ = s => Array.from(document.querySelectorAll(s));
+const genId = () => 'pu_' + Date.now().toString(36) + Math.random().toString(36).slice(2,7);
+const deep = o => JSON.parse(JSON.stringify(o));
+function fmtPrice(n){ return (n===null||n===undefined||n==='') ? '—' : String(n); }
+
+/* ========== 常量 ========== */
+const MODALITIES = {text:'文本',image:'图片',audio:'音频',video:'视频',embedding:'向量',file:'文件',request:'请求'};
+const INPUT_MODALITIES = [{value:'text',label:'文本'},{value:'image',label:'图片'},{value:'audio',label:'音频'},{value:'video',label:'视频'},{value:'embedding',label:'向量'},{value:'file',label:'文件'}];
+const OUTPUT_MODALITIES = [{value:'text',label:'文本'},{value:'image',label:'图片'},{value:'audio',label:'音频'},{value:'video',label:'视频'},{value:'embedding',label:'向量'}];
+const UNIT_MATRIX = {
+  input:{text:['token','character'],image:['image','megapixel','token'],audio:['second','character','token'],video:['second','token'],embedding:['token'],file:['character','image']},
+  output:{text:['token','character'],image:['image','megapixel','token'],audio:['second','character','token'],video:['second','token'],embedding:['token']},
+  request:{request:['request']}
+};
+const UNIT_LABEL = {token:'Token',image:'张',megapixel:'百万像素',second:'秒',character:'字符',request:'次'};
+const STRATEGY_LABEL = {fixed:'固定单价',tiered:'阶梯价',lookup:'按参数查找',cache:'含缓存定价'};
+
+function priceUnitLabel(unit){
+  return {token:'$ / 1M tokens',image:'$ / 张',megapixel:'$ / 1M MP',second:'$ / 秒',character:'$ / 千字符',request:'$ / 次'}[unit] || '$ / 单位';
+}
+function unitShort(unit){
+  return {token:'tokens',image:'张',megapixel:'MP',second:'秒',character:'字符',request:'次'}[unit] || '';
+}
+
+/* ========== 状态 ========== */
+const state = {
+  model: {
+    model_id:'', display_name:'', description:'', provider:'', endpoint:'',
+    model_type:'chat', context_window:null, max_output_tokens:null,
+    capabilities:[], input_modalities:['text'], output_modalities:['text'],
+    visibility:'private', status:'draft', sort_weight:0, tags:''
+  },
+  pricingUnits: [],
+  editing: null,          // {index, unit}
+  templateSelection: null,
+  dirty: false
+};
+let undoStack = null;
+
+/* ========== 基础信息表单配置 ========== */
+const BASE_FIELDS = [
+  {key:'model_id', label:'模型 ID', type:'text', required:true, placeholder:'如 my-model-v1', hint:'模型的唯一标识，保存后不可更改。'},
+  {key:'display_name', label:'显示名称', type:'text', required:true, placeholder:'如 My Model V1'},
+  {key:'description', label:'描述', type:'textarea', placeholder:'简要说明模型能力和适用场景', span:2},
+  {key:'provider', label:'供应商', type:'select', required:true, options:[
+    {value:'',label:'请选择'},{value:'openai',label:'OpenAI'},{value:'anthropic',label:'Anthropic'},
+    {value:'google',label:'Google'},{value:'deepseek',label:'DeepSeek'},{value:'aliyun',label:'阿里云'},
+    {value:'volcengine',label:'火山方舟'},{value:'minimax',label:'MiniMax'},{value:'custom',label:'自定义'}
+  ]},
+  {key:'endpoint', label:'API Endpoint', type:'text', required:true, placeholder:'https://api.example.com/v1'},
+  {key:'model_type', label:'模型类型', type:'select', required:true, options:[
+    {value:'chat',label:'对话/补全'},{value:'embedding',label:'Embedding'},{value:'image',label:'图像生成'},
+    {value:'tts',label:'语音合成'},{value:'asr',label:'语音识别'},{value:'video',label:'视频生成'},
+    {value:'rerank',label:'重排序'},{value:'other',label:'其他'}
+  ]},
+  {key:'context_window', label:'上下文窗口', type:'number', suffix:'tokens'},
+  {key:'max_output_tokens', label:'最大输出长度', type:'number', suffix:'tokens'},
+  {key:'capabilities', label:'能力声明', type:'checkboxes', span:2, options:[
+    {value:'stream',label:'流式输出'},{value:'function_call',label:'函数调用'},{value:'json_mode',label:'JSON 模式'},
+    {value:'vision',label:'视觉输入'},{value:'audio_input',label:'音频输入'},{value:'video_input',label:'视频输入'},
+    {value:'cache',label:'上下文缓存'},{value:'batch',label:'批量推理'}
+  ]},
+  {key:'input_modalities', label:'输入模态', type:'tags', required:true, options:INPUT_MODALITIES},
+  {key:'output_modalities', label:'输出模态', type:'tags', required:true, options:OUTPUT_MODALITIES},
+  {key:'visibility', label:'可见性', type:'select', options:[
+    {value:'public',label:'公开'},{value:'private',label:'私有'},{value:'group',label:'指定分组可见'}
+  ]},
+  {key:'status', label:'状态', type:'select', options:[
+    {value:'draft',label:'草稿'},{value:'enabled',label:'启用'},{value:'disabled',label:'禁用'}
+  ]},
+  {key:'sort_weight', label:'排序权重', type:'number'},
+  {key:'tags', label:'标签', type:'text', placeholder:'用逗号分隔'}
+];
+
+/* ========== 模板 ========== */
+const TEMPLATES = [
+  {id:'text_llm', name:'纯文本 LLM', desc:'输入/输出按 Token 计费', units:[
+    {direction:'input',modality:'text',unit:'token',strategy:'fixed',price:2.5},
+    {direction:'output',modality:'text',unit:'token',strategy:'fixed',price:10}
+  ]},
+  {id:'cache_llm', name:'带缓存 LLM', desc:'输入 Token 含缓存定价 + 输出 Token', units:[
+    {direction:'input',modality:'text',unit:'token',strategy:'cache',price:2.5,cache:{readPrice:0.25,writePrice:3}},
+    {direction:'output',modality:'text',unit:'token',strategy:'fixed',price:10}
+  ]},
+  {id:'tiered_llm', name:'长上下文阶梯 LLM', desc:'输入按 32K/128K 三档阶梯计价', units:[
+    {direction:'input',modality:'text',unit:'token',strategy:'tiered',tierMode:'volume',tiers:[{upTo:32000,price:2.5},{upTo:128000,price:4.8},{upTo:null,price:9.6}]},
+    {direction:'output',modality:'text',unit:'token',strategy:'fixed',price:10}
+  ]},
+  {id:'image_per_image', name:'图像生成（按张）', desc:'文本输入 Token + 图片输出按张', units:[
+    {direction:'input',modality:'text',unit:'token',strategy:'fixed',price:2.5},
+    {direction:'output',modality:'image',unit:'image',strategy:'fixed',price:0.04}
+  ]},
+  {id:'image_per_mp', name:'图像生成（按像素）', desc:'文本输入 Token + 图片输出按百万像素', units:[
+    {direction:'input',modality:'text',unit:'token',strategy:'fixed',price:2.5},
+    {direction:'output',modality:'image',unit:'megapixel',strategy:'fixed',price:0.05}
+  ]},
+  {id:'embedding', name:'Embedding', desc:'向量输入按 Token 计费', units:[
+    {direction:'input',modality:'embedding',unit:'token',strategy:'fixed',price:0.02}
+  ]},
+  {id:'tts', name:'语音合成', desc:'文本输入按字符 + 音频输出按秒', units:[
+    {direction:'input',modality:'text',unit:'character',strategy:'fixed',price:0.01},
+    {direction:'output',modality:'audio',unit:'second',strategy:'fixed',price:0.0001}
+  ]},
+  {id:'asr', name:'语音识别', desc:'音频输入按秒 + 文本输出按 Token', units:[
+    {direction:'input',modality:'audio',unit:'second',strategy:'fixed',price:0.0001},
+    {direction:'output',modality:'text',unit:'token',strategy:'fixed',price:2.5}
+  ]},
+  {id:'video', name:'视频生成', desc:'文本输入 Token + 视频输出按秒', units:[
+    {direction:'input',modality:'text',unit:'token',strategy:'fixed',price:2.5},
+    {direction:'output',modality:'video',unit:'second',strategy:'fixed',price:0.01}
+  ]},
+  {id:'per_request', name:'按次计费', desc:'每次请求固定费用', units:[
+    {direction:'request',modality:'request',unit:'request',strategy:'fixed',price:0.01}
+  ]}
+];
+
+/* ========== 默认计价单元 ========== */
+function defaultUnit(overrides){
+  return Object.assign({
+    id: genId(),
+    enabled: true,
+    direction: 'input',
+    modality: 'text',
+    unit: 'token',
+    granularity: 1,
+    strategy: 'fixed',
+    price: null,
+    tierMode: 'volume',
+    tiers: [{upTo:null, price:null}],
+    lookupKey: '',
+    lookupTable: [{key:'', price:null}],
+    fallbackBehavior: 'use_fallback',
+    fallbackPrice: null,
+    cache: {readPrice:null, writePrice:null, writeTtlPricing:[]},
+    conditions_enabled: false,
+    conditions: [],
+    conditionLogic: 'AND',
+    note: ''
+  }, overrides || {});
+}
+function normalizeUnit(partial){
+  const base = defaultUnit();
+  const u = Object.assign({}, base, partial, {id: genId()});
+  u.cache = Object.assign({readPrice:null, writePrice:null, writeTtlPricing:[]}, partial.cache || {});
+  u.tiers = partial.tiers ? deep(partial.tiers) : [{upTo:null, price:null}];
+  u.lookupTable = partial.lookupTable ? deep(partial.lookupTable) : [{key:'', price:null}];
+  u.conditions = partial.conditions ? deep(partial.conditions) : [];
+  return u;
+}
+
+/* ========== 基础信息渲染 ========== */
+function renderBaseForm(){
+  const el = $('#baseForm');
+  el.innerHTML = BASE_FIELDS.map(f => {
+    let control = '';
+    if (f.type === 'text' || f.type === 'number'){
+      control = `<input type="${f.type}" data-key="${f.key}" placeholder="${f.placeholder||''}">`;
+    } else if (f.type === 'textarea'){
+      control = `<textarea data-key="${f.key}" rows="2" placeholder="${f.placeholder||''}"></textarea>`;
+    } else if (f.type === 'select'){
+      control = `<select data-key="${f.key}">${f.options.map(o=>`<option value="${o.value}">${o.label}</option>`).join('')}</select>`;
+    } else if (f.type === 'checkboxes'){
+      control = `<div class="checkbox-group">${f.options.map(o=>`<label><input type="checkbox" data-key="${f.key}" value="${o.value}"> ${o.label}</label>`).join('')}</div>`;
+    } else if (f.type === 'tags'){
+      control = `<div class="tag-select" data-key="${f.key}">${f.options.map(o=>`<span class="tag-chip" data-value="${o.value}">${o.label}</span>`).join('')}</div>`;
+    }
+    const suffix = f.suffix ? `<span class="suffix">${f.suffix}</span>` : '';
+    return `<div class="field ${f.span===2?'span-2':''}" data-field="${f.key}">
+      <label class="${f.required?'required':''}">${f.label}</label>
+      <div class="control">${control}${suffix}</div>
+      ${f.hint?`<div class="field-hint">${f.hint}</div>`:''}
+      <div class="field-error" data-error="${f.key}"></div>
+    </div>`;
+  }).join('');
+  fillBaseForm();
+  bindBaseForm();
+}
+
+function fillBaseForm(){
+  BASE_FIELDS.forEach(f => {
+    const v = state.model[f.key];
+    if (f.type === 'checkboxes'){
+      $$(`input[data-key="${f.key}"]`).forEach(cb => cb.checked = (v||[]).includes(cb.value));
+    } else if (f.type === 'tags'){
+      $$(`.tag-select[data-key="${f.key}"] .tag-chip`).forEach(chip => {
+        chip.classList.toggle('active', (v||[]).includes(chip.dataset.value));
+      });
+    } else {
+      const el = document.querySelector(`[data-key="${f.key}"]`);
+      if (el) el.value = (v===null||v===undefined) ? '' : v;
+    }
+  });
+}
+
+function bindBaseForm(){
+  const form = $('#baseForm');
+  form.addEventListener('input', e => {
+    const key = e.target.dataset.key;
+    if (!key) return;
+    if (e.target.type === 'checkbox') return;
+    if (e.target.type === 'number') state.model[key] = e.target.value === '' ? null : Number(e.target.value);
+    else state.model[key] = e.target.value;
+    markDirty();
+  });
+  form.addEventListener('change', e => {
+    const key = e.target.dataset.key;
+    if (!key) return;
+    if (e.target.type === 'checkbox'){
+      const arr = state.model[key] || [];
+      const val = e.target.value;
+      if (e.target.checked){ if (!arr.includes(val)) arr.push(val); }
+      else { const i = arr.indexOf(val); if (i>=0) arr.splice(i,1); }
+      state.model[key] = arr;
+      markDirty();
+    }
+  });
+  form.addEventListener('click', e => {
+    const chip = e.target.closest('.tag-chip');
+    if (!chip) return;
+    const container = chip.closest('.tag-select');
+    const key = container.dataset.key;
+    const val = chip.dataset.value;
+    const arr = state.model[key] || [];
+    const i = arr.indexOf(val);
+    if (i>=0) arr.splice(i,1); else arr.push(val);
+    state.model[key] = arr;
+    chip.classList.toggle('active');
+    markDirty();
+  });
+}
+
+/* ========== 计价单元列表 ========== */
+function renderPricingList(){
+  const list = $('#pricingList');
+  const units = state.pricingUnits;
+  $('#puCount').textContent = String(units.length);
+
+  if (units.length === 0){
+    list.innerHTML = `<div class="empty-state">
+      <div class="big">📦</div>
+      <p>尚未添加计价单元。每个可计费维度需要至少一条计价单元，否则模型无法计费。</p>
+      <div class="empty-actions">
+        <button class="btn btn-primary btn-sm" onclick="openDrawer(null)">+ 添加计价单元</button>
+        <button class="btn btn-secondary btn-sm" onclick="openTemplate()">从模板导入</button>
+      </div>
+    </div>`;
+    return;
+  }
+
+  const rows = units.map((u,i) => {
+    const errs = validateUnit(u).errors;
+    const dirClass = u.direction;
+    const dirLabel = {input:'输入',output:'输出',request:'按次'}[u.direction];
+    const disabledCls = u.enabled ? '' : 'disabled';
+    const errCls = errs.length ? 'has-error' : '';
+    const statusHtml = errs.length
+      ? `<span class="status-dot err">校验错误</span>`
+      : (u.enabled ? `<span class="status-dot">有效</span>` : `<span class="status-dot off">已禁用</span>`);
+    return `<tr class="pu-row ${disabledCls} ${errCls}" data-index="${i}" draggable="true">
+      <td><span class="drag-handle" title="拖动排序">⋮⋮</span></td>
+      <td><label class="switch"><input type="checkbox" class="pu-toggle" data-index="${i}" ${u.enabled?'checked':''}><span></span></label></td>
+      <td><span class="badge badge-${dirClass}">${dirLabel}</span></td>
+      <td>${u.direction!=='request'?`<span class="badge badge-modality">${MODALITIES[u.modality]}</span>`:'<span class="badge badge-modality">—</span>'}</td>
+      <td><span class="badge badge-unit">${UNIT_LABEL[u.unit]||'—'}</span></td>
+      <td><span class="badge badge-strategy">${STRATEGY_LABEL[u.strategy]||'—'}</span></td>
+      <td><span class="pu-summary" title="${renderUnitPreview(u)}">${renderUnitPreview(u)}</span></td>
+      <td>${statusHtml}</td>
+      <td><div class="pu-actions">
+        <button class="icon-btn" data-act="edit" data-index="${i}" title="编辑">✎</button>
+        <button class="icon-btn" data-act="copy" data-index="${i}" title="复制">⧉</button>
+        <button class="icon-btn" data-act="delete" data-index="${i}" title="删除">🗑</button>
+      </div></td>
+    </tr>`;
+  }).join('');
+
+  list.innerHTML = `<table class="pu-table">
+    <thead><tr>
+      <th style="width:28px"></th><th style="width:50px">启用</th><th style="width:60px">方向</th>
+      <th style="width:60px">模态</th><th style="width:70px">单位</th><th style="width:90px">策略</th>
+      <th>价格摘要</th><th style="width:90px">状态</th><th style="width:110px"></th>
+    </tr></thead>
+    <tbody>${rows}</tbody>
+  </table>`;
+
+  bindListEvents();
+}
+
+function bindListEvents(){
+  const list = $('#pricingList');
+  list.onclick = e => {
+    const toggle = e.target.closest('.pu-toggle');
+    if (toggle){
+      e.stopPropagation();
+      const i = +toggle.dataset.index;
+      state.pricingUnits[i].enabled = toggle.checked;
+      markDirty(); renderPricingList(); renderPreview();
+      return;
+    }
+    const btn = e.target.closest('[data-act]');
+    if (btn){
+      e.stopPropagation();
+      const i = +btn.dataset.index;
+      if (btn.dataset.act === 'edit') openDrawer(i);
+      else if (btn.dataset.act === 'copy') copyUnit(i);
+      else if (btn.dataset.act === 'delete') deleteUnit(i);
+      return;
+    }
+    const row = e.target.closest('.pu-row');
+    if (row) openDrawer(+row.dataset.index);
+  };
+
+  // 拖拽排序
+  let dragIndex = null, dragOverIndex = null;
+  list.ondragstart = e => {
+    const row = e.target.closest('.pu-row');
+    if (!row) return;
+    dragIndex = +row.dataset.index;
+    e.dataTransfer.effectAllowed = 'move';
+    row.classList.add('dragging');
+  };
+  list.ondragover = e => {
+    e.preventDefault();
+    const row = e.target.closest('.pu-row');
+    if (!row) return;
+    dragOverIndex = +row.dataset.index;
+    $$('.pu-row').forEach(r => r.classList.remove('drag-over'));
+    if (dragIndex !== dragOverIndex) row.classList.add('drag-over');
+  };
+  list.ondrop = e => {
+    e.preventDefault();
+    if (dragIndex !== null && dragOverIndex !== null && dragIndex !== dragOverIndex){
+      const [moved] = state.pricingUnits.splice(dragIndex,1);
+      state.pricingUnits.splice(dragOverIndex,0,moved);
+      markDirty(); renderPricingList(); renderPreview();
+    }
+    dragIndex = dragOverIndex = null;
+  };
+  list.ondragend = () => {
+    $$('.pu-row').forEach(r => r.classList.remove('dragging','drag-over'));
+    dragIndex = dragOverIndex = null;
+  };
+}
+
+function copyUnit(i){
+  const u = deep(state.pricingUnits[i]);
+  u.id = genId();
+  state.pricingUnits.splice(i+1,0,u);
+  markDirty(); renderPricingList(); renderPreview();
+  toast('已复制计价单元');
+}
+
+function deleteUnit(i){
+  if (state.pricingUnits.length === 1){
+    confirmDialog('确认删除','删除后该模型将没有计价单元，启用状态下将无法计费。确定删除？',()=>doDelete(i));
+  } else {
+    doDelete(i);
+  }
+}
+function doDelete(i){
+  const removed = state.pricingUnits.splice(i,1)[0];
+  undoStack = {unit:removed, index:i};
+  markDirty(); renderPricingList(); renderPreview();
+  toastWithAction('已删除计价单元','撤销',()=>{
+    if (undoStack){
+      state.pricingUnits.splice(undoStack.index,0,undoStack.unit);
+      undoStack = null;
+      markDirty(); renderPricingList(); renderPreview();
+    }
+  });
+}
+
+/* ========== 价目摘要与预览 ========== */
+function renderUnitPreview(u){
+  if (u.direction === 'request'){
+    return u.price ? `每次请求：$${fmtPrice(u.price)} / 次` : '每次请求：未设置单价';
+  }
+  const dirLabel = {input:'输入',output:'输出'}[u.direction];
+  const modLabel = MODALITIES[u.modality] || '';
+  const unitText = UNIT_LABEL[u.unit] || '单位';
+  const prefix = `${modLabel}${dirLabel}`;
+  const pl = priceUnitLabel(u.unit);
+  if (u.strategy === 'fixed'){
+    return `${prefix}：$${fmtPrice(u.price)} ${pl}`;
+  }
+  if (u.strategy === 'tiered'){
+    const parts = u.tiers.map((t,i) => {
+      let lim;
+      if (t.upTo === null) lim = '>'+ (u.tiers[i-1]?.upTo ?? 0);
+      else lim = '≤'+t.upTo;
+      return `${lim} $${fmtPrice(t.price)}`;
+    });
+    return `${prefix}（${u.tierMode==='volume'?'整档':'分段累加'}）：${parts.join('；')} ${pl}`;
+  }
+  if (u.strategy === 'lookup'){
+    const parts = u.lookupTable.map(r => `${r.key||'?'} $${fmtPrice(r.price)}`);
+    let s = `${prefix}（按 ${u.lookupKey||'参数'}）：${parts.join('；')} ${pl}`;
+    if (u.fallbackBehavior === 'use_fallback') s += `；兜底 $${fmtPrice(u.fallbackPrice)}`;
+    else if (u.fallbackBehavior === 'reject') s += '；未匹配拒绝请求';
+    else s += '；未匹配按 0 计费';
+    return s;
+  }
+  if (u.strategy === 'cache'){
+    let s = `${prefix}：普通 $${fmtPrice(u.price)}；缓存读取 $${fmtPrice(u.cache.readPrice)}`;
+    if (u.cache.writePrice != null) s += `；缓存写入 $${fmtPrice(u.cache.writePrice)}`;
+    return s + ` ${pl}`;
+  }
+  return prefix;
+}
+
+function renderPreview(){
+  const el = $('#previewContent');
+  if (state.pricingUnits.length === 0){
+    el.innerHTML = '<div class="preview-empty">配置计价单元后，此处将实时预览价目表。</div>';
+    return;
+  }
+  el.innerHTML = state.pricingUnits.map((u,i) => {
+    const errs = validateUnit(u).errors;
+    const dirLabel = {input:'输入',output:'输出',request:'按次'}[u.direction];
+    return `<div class="preview-card ${u.enabled?'':'disabled'} ${errs.length?'has-error':''}" data-index="${i}">
+      <div class="preview-card-badges">
+        <span class="badge badge-${u.direction}">${dirLabel}</span>
+        ${u.direction!=='request'?`<span class="badge badge-modality">${MODALITIES[u.modality]}</span>`:''}
+        <span class="badge badge-unit">${UNIT_LABEL[u.unit]||''}</span>
+        <span class="badge badge-strategy">${STRATEGY_LABEL[u.strategy]||''}</span>
+        ${u.enabled?'':'<span class="badge badge-disabled">已禁用</span>'}
+      </div>
+      <div class="preview-main">${renderUnitPreview(u)}</div>
+      ${errs.length?`<div class="preview-error">${errs[0]}</div>`:''}
+    </div>`;
+  }).join('');
+  el.querySelectorAll('.preview-card').forEach(card => {
+    card.onclick = () => openDrawer(+card.dataset.index);
+  });
+}
+
+/* ========== 抽屉 ========== */
+function openDrawer(index){
+  if (index === null){
+    state.editing = {index:null, unit: defaultUnit()};
+  } else {
+    state.editing = {index, unit: deep(state.pricingUnits[index])};
+  }
+  $('#drawerTitle').textContent = index === null ? '添加计价单元' : '编辑计价单元';
+  $('#drawerSubtitle').textContent = state.model.display_name || state.model.model_id || '未命名模型';
+  $('#drawerEnabled').checked = state.editing.unit.enabled;
+  $('#drawerSaveContinue').classList.toggle('hidden', index !== null);
+  renderDrawerBody();
+  $('#drawer').classList.remove('hidden');
+  $('#drawerOverlay').classList.remove('hidden');
+}
+function closeDrawer(){
+  $('#drawer').classList.add('hidden');
+  $('#drawerOverlay').classList.add('hidden');
+  state.editing = null;
+}
+
+function setDirection(dir){
+  const u = state.editing.unit;
+  u.direction = dir;
+  if (dir === 'request'){
+    u.modality = 'request'; u.unit = 'request'; u.strategy = 'fixed';
+  } else {
+    if (!UNIT_MATRIX[dir][u.modality]) u.modality = 'text';
+    const units = UNIT_MATRIX[dir][u.modality];
+    if (!units.includes(u.unit)) u.unit = units[0];
+    if (u.strategy === 'cache' && !(dir==='input'&&u.modality==='text'&&u.unit==='token')) u.strategy = 'fixed';
+  }
+  renderDrawerBody();
+}
+
+function renderDrawerBody(){
+  const u = state.editing.unit;
+  const parts = [];
+  parts.push(`<div class="drawer-group">
+    <div class="drawer-group-title">计费维度</div>
+    ${renderDimSection(u)}
+  </div>`);
+  parts.push(`<div class="drawer-group">
+    <div class="drawer-group-title">计价策略</div>
+    ${renderStrategySection(u)}
+  </div>`);
+  parts.push(`<div class="drawer-group">
+    <div class="drawer-group-title">策略参数</div>
+    ${renderParamsSection(u)}
+  </div>`);
+  parts.push(renderConditionsSection(u));
+  parts.push(`<div class="drawer-group">
+    <div class="drawer-group-title">备注</div>
+    <div class="field">
+      <label>内部备注</label>
+      <textarea id="p_note" rows="2" placeholder="仅后台可见，用于说明定价依据或来源">${u.note||''}</textarea>
+    </div>
+  </div>`);
+  $('#drawerBody').innerHTML = parts.join('');
+  updateDrawerFooter();
+}
+
+function renderDimSection(u){
+  let html = `<div class="field">
+    <label class="required">方向</label>
+    <div class="direction-cards">
+      <button class="dir-card ${u.direction==='input'?'active':''}" data-action="setDir" data-dir="input">输入</button>
+      <button class="dir-card ${u.direction==='output'?'active':''}" data-action="setDir" data-dir="output">输出</button>
+      <button class="dir-card ${u.direction==='request'?'active':''}" data-action="setDir" data-dir="request">按次</button>
+    </div>
+  </div>`;
+
+  if (u.direction !== 'request'){
+    const mods = u.direction === 'input' ? INPUT_MODALITIES : OUTPUT_MODALITIES;
+    html += `<div class="field">
+      <label class="required">模态</label>
+      <select id="d_modality">${mods.map(m=>`<option value="${m.value}" ${u.modality===m.value?'selected':''}>${m.label}</option>`).join('')}</select>
+    </div>`;
+
+    const units = UNIT_MATRIX[u.direction][u.modality] || [];
+    html += `<div class="field">
+      <label class="required">单位</label>
+      <select id="d_unit" ${units.length===1?'disabled':''}>${units.map(un=>`<option value="${un}" ${u.unit===un?'selected':''}>${UNIT_LABEL[un]}</option>`).join('')}</select>
+    </div>`;
+
+    if (['second','character','megapixel'].includes(u.unit)){
+      html += `<div class="field">
+        <label>计费粒度</label>
+        <div class="input-suffix">
+          <input type="number" id="d_granularity" min="1" value="${u.granularity||1}">
+          <span class="postfix">${unitShort(u.unit)}</span>
+        </div>
+        <div class="field-hint">不足一个粒度按一个粒度计算，默认 1</div>
+      </div>`;
+    }
+  }
+  return html;
+}
+
+function renderStrategySection(u){
+  if (u.direction === 'request'){
+    return `<div class="field"><label>策略</label><div class="hint">按次计费固定使用“固定单价”策略。</div></div>`;
+  }
+  const cacheAllowed = u.direction==='input' && u.modality==='text' && u.unit==='token';
+  const opts = [
+    {v:'fixed', l:'固定单价', ok:true},
+    {v:'tiered', l:'阶梯价', ok:true},
+    {v:'lookup', l:'按参数查找', ok:true},
+    {v:'cache', l:'含缓存定价', ok:cacheAllowed}
+  ];
+  return `<div class="field">
+    <label class="required">策略</label>
+    <select id="d_strategy">${opts.map(o=>`<option value="${o.v}" ${u.strategy===o.v?'selected':''} ${o.ok?'':'disabled'}>${o.l}${o.ok?'':'（仅文本输入 Token 可用）'}</option>`).join('')}</select>
+  </div>`;
+}
+
+function renderParamsSection(u){
+  if (u.direction === 'request'){
+    return `<div class="field">
+      <label class="required">每次请求单价</label>
+      <div class="input-suffix">
+        <span class="prefix">$</span>
+        <input type="number" id="p_price" step="0.000001" value="${u.price??''}" placeholder="0.01">
+        <span class="postfix">/ 次</span>
+      </div>
+    </div>`;
+  }
+
+  if (u.strategy === 'fixed'){
+    return `<div class="field">
+      <label class="required">单价</label>
+      <div class="input-suffix">
+        <span class="prefix">$</span>
+        <input type="number" id="p_price" step="0.000001" value="${u.price??''}" placeholder="如 2.5">
+        <span class="postfix">${priceUnitLabel(u.unit)}</span>
+      </div>
+      <div class="field-hint">按每百万 Token 填写时，输入 2.5 表示 $2.50 / 1M tokens</div>
+    </div>`;
+  }
+
+  if (u.strategy === 'tiered'){
+    const rows = u.tiers.map((t,i)=>{
+      const last = i === u.tiers.length-1;
+      return `<div class="dyn-row">
+        <span class="sep">至</span>
+        <input type="number" class="tier-upto" data-i="${i}" value="${t.upTo??''}" placeholder="上限" ${last?'disabled':''}>
+        <span class="sep">${unitShort(u.unit)}</span>
+        <span class="sep">单价 $</span>
+        <input type="number" class="tier-price" data-i="${i}" step="0.000001" value="${t.price??''}" placeholder="单价">
+        <span class="sep">${priceUnitLabel(u.unit)}</span>
+        <button class="icon-btn" data-action="delTier" data-i="${i}" ${u.tiers.length===1?'disabled':''}>×</button>
+      </div>`;
+    }).join('');
+    return `<div class="field">
+      <label class="required">阶梯模式</label>
+      <div class="radio-group">
+        <label><input type="radio" name="p_tierMode" value="volume" ${u.tierMode==='volume'?'checked':''}> 整档计价</label>
+        <label><input type="radio" name="p_tierMode" value="graduated" ${u.tierMode==='graduated'?'checked':''}> 分段累加</label>
+      </div>
+      <div class="field-hint">${u.tierMode==='volume'?'请求用量落入哪档，全部按该档单价结算':'各档用量分别乘以对应单价后相加'}</div>
+    </div>
+    <div class="field">
+      <label class="required">档位</label>
+      <div class="dyn-list">${rows}</div>
+      <button class="btn btn-ghost btn-sm" data-action="addTier" style="align-self:flex-start">+ 添加档位</button>
+    </div>`;
+  }
+
+  if (u.strategy === 'lookup'){
+    const rows = u.lookupTable.map((r,i)=>`<div class="dyn-row">
+      <input type="text" class="lk-key" data-i="${i}" value="${r.key||''}" placeholder="参数取值">
+      <span class="sep">单价 $</span>
+      <input type="number" class="lk-price" data-i="${i}" step="0.000001" value="${r.price??''}" placeholder="单价">
+      <span class="sep">${priceUnitLabel(u.unit)}</span>
+      <button class="icon-btn" data-action="delLookup" data-i="${i}" ${u.lookupTable.length===1?'disabled':''}>×</button>
+    </div>`).join('');
+    const fallback = u.fallbackBehavior === 'use_fallback' ? `<div class="field">
+      <label class="required">兜底单价</label>
+      <div class="input-suffix">
+        <span class="prefix">$</span>
+        <input type="number" id="p_fallbackPrice" step="0.000001" value="${u.fallbackPrice??''}" placeholder="兜底单价">
+        <span class="postfix">${priceUnitLabel(u.unit)}</span>
+      </div>
+    </div>` : '';
+    return `<div class="field">
+      <label class="required">参数名</label>
+      <input type="text" id="p_lookupKey" value="${u.lookupKey||''}" placeholder="如 quality" list="lookupKeys">
+      <datalist id="lookupKeys"><option value="quality"><option value="resolution"><option value="duration"><option value="style"><option value="size"><option value="voice"><option value="format"></datalist>
+    </div>
+    <div class="field">
+      <label class="required">映射表</label>
+      <div class="dyn-list">${rows}</div>
+      <button class="btn btn-ghost btn-sm" data-action="addLookup" style="align-self:flex-start">+ 添加映射</button>
+    </div>
+    <div class="field">
+      <label class="required">参数缺失/未匹配行为</label>
+      <select id="p_fallbackBehavior">
+        <option value="use_fallback" ${u.fallbackBehavior==='use_fallback'?'selected':''}>使用兜底单价</option>
+        <option value="reject" ${u.fallbackBehavior==='reject'?'selected':''}>拒绝请求</option>
+        <option value="zero" ${u.fallbackBehavior==='zero'?'selected':''}>按 0 计费</option>
+      </select>
+    </div>${fallback}`;
+  }
+
+  if (u.strategy === 'cache'){
+    const ttlRows = (u.cache.writeTtlPricing||[]).map((t,i)=>`<div class="dyn-row">
+      <select class="ttl-ttl" data-i="${i}">
+        <option value="5m" ${t.ttl==='5m'?'selected':''}>5 分钟</option>
+        <option value="1h" ${t.ttl==='1h'?'selected':''}>1 小时</option>
+        <option value="custom" ${t.ttl==='custom'?'selected':''}>自定义</option>
+      </select>
+      <span class="sep">单价 $</span>
+      <input type="number" class="ttl-price" data-i="${i}" step="0.000001" value="${t.price??''}" placeholder="单价">
+      <button class="icon-btn" data-action="delTtl" data-i="${i}">×</button>
+    </div>`).join('');
+    return `<div class="field">
+      <label class="required">普通输入单价</label>
+      <div class="input-suffix">
+        <span class="prefix">$</span>
+        <input type="number" id="p_price" step="0.000001" value="${u.price??''}">
+        <span class="postfix">$ / 1M tokens</span>
+      </div>
+    </div>
+    <div class="field">
+      <label class="required">缓存读取单价</label>
+      <div class="input-suffix">
+        <span class="prefix">$</span>
+        <input type="number" id="p_cacheRead" step="0.000001" value="${u.cache.readPrice??''}">
+        <span class="postfix">$ / 1M tokens</span>
+      </div>
+    </div>
+    <div class="field">
+      <label>缓存写入单价</label>
+      <div class="input-suffix">
+        <span class="prefix">$</span>
+        <input type="number" id="p_cacheWrite" step="0.000001" value="${u.cache.writePrice??''}" placeholder="留空则与普通输入单价相同">
+        <span class="postfix">$ / 1M tokens</span>
+      </div>
+    </div>
+    <div class="field">
+      <label>按时长写入定价</label>
+      <div class="dyn-list">${ttlRows}</div>
+      <button class="btn btn-ghost btn-sm" data-action="addTtl" style="align-self:flex-start">+ 添加时长档位</button>
+    </div>`;
+  }
+  return '';
+}
+
+function renderConditionsSection(u){
+  const enabled = u.conditions_enabled;
+  const rows = (u.conditions||[]).map((c,i)=>`<div class="dyn-row">
+    <input type="text" class="cond-param" data-i="${i}" value="${c.param||''}" placeholder="参数名" style="width:130px">
+    <select class="cond-operator" data-i="${i}">
+      <option value="eq" ${c.operator==='eq'?'selected':''}>等于</option>
+      <option value="ne" ${c.operator==='ne'?'selected':''}>不等于</option>
+      <option value="gt" ${c.operator==='gt'?'selected':''}>大于</option>
+      <option value="lt" ${c.operator==='lt'?'selected':''}>小于</option>
+      <option value="gte" ${c.operator==='gte'?'selected':''}>大于等于</option>
+      <option value="lte" ${c.operator==='lte'?'selected':''}>小于等于</option>
+      <option value="in" ${c.operator==='in'?'selected':''}>包含</option>
+      <option value="not_in" ${c.operator==='not_in'?'selected':''}>不包含</option>
+    </select>
+    <input type="text" class="cond-value" data-i="${i}" value="${c.value||''}" placeholder="值" style="width:130px">
+    <button class="icon-btn" data-action="delCond" data-i="${i}">×</button>
+  </div>`).join('');
+  return `<div class="drawer-group">
+    <div class="drawer-group-title">生效条件（高级）</div>
+    <label class="switch-label">
+      <input type="checkbox" id="p_conditions_enabled" ${enabled?'checked':''}>
+      <span>启用生效条件</span>
+    </label>
+    ${enabled?`
+      <div class="field">
+        <label>条件关系</label>
+        <select id="p_conditionLogic">
+          <option value="AND" ${u.conditionLogic==='AND'?'selected':''}>满足全部条件（AND）</option>
+          <option value="OR" ${u.conditionLogic==='OR'?'selected':''}>满足任一条件（OR）</option>
+        </select>
+      </div>
+      <div class="dyn-list">${rows}</div>
+      <button class="btn btn-ghost btn-sm" data-action="addCond" style="align-self:flex-start">+ 添加条件</button>
+      <div class="field-hint">仅当条件满足时，该计价单元才参与计费。条件之间应避免重叠，否则按列表顺序先匹配者生效。</div>
+    `:'<div class="field-hint">未启用时，该计价单元对所有请求生效。</div>'}
+  </div>`;
+}
+
+function updateDrawerFooter(){
+  if (!state.editing) return;
+  const v = validateUnit(state.editing.unit);
+  const cnt = v.errors.length;
+  $('#drawerErrorCount').textContent = cnt ? `有 ${cnt} 项需要修正` : '';
+  $('#drawerSave').disabled = cnt > 0;
+  $('#drawerSaveContinue').disabled = cnt > 0;
+}
+
+function bindDrawerEvents(){
+  const body = $('#drawerBody');
+  body.addEventListener('input', e => {
+    if (!state.editing) return;
+    const t = e.target, u = state.editing.unit, val = t.value;
+    if (t.id === 'd_granularity') u.granularity = val===''?null:Number(val);
+    else if (t.id === 'p_price') u.price = val===''?null:Number(val);
+    else if (t.id === 'p_lookupKey') u.lookupKey = val;
+    else if (t.id === 'p_fallbackPrice') u.fallbackPrice = val===''?null:Number(val);
+    else if (t.id === 'p_cacheRead') u.cache.readPrice = val===''?null:Number(val);
+    else if (t.id === 'p_cacheWrite') u.cache.writePrice = val===''?null:Number(val);
+    else if (t.id === 'p_note') u.note = val;
+    else if (t.classList.contains('tier-upto')) { const i=+t.dataset.i; u.tiers[i].upTo = val===''?null:Number(val); }
+    else if (t.classList.contains('tier-price')) { const i=+t.dataset.i; u.tiers[i].price = val===''?null:Number(val); }
+    else if (t.classList.contains('lk-key')) { const i=+t.dataset.i; u.lookupTable[i].key = val; }
+    else if (t.classList.contains('lk-price')) { const i=+t.dataset.i; u.lookupTable[i].price = val===''?null:Number(val); }
+    else if (t.classList.contains('ttl-price')) { const i=+t.dataset.i; u.cache.writeTtlPricing[i].price = val===''?null:Number(val); }
+    else if (t.classList.contains('cond-param')) { const i=+t.dataset.i; u.conditions[i].param = val; }
+    else if (t.classList.contains('cond-value')) { const i=+t.dataset.i; u.conditions[i].value = val; }
+    else return;
+    updateDrawerFooter();
+    renderPreview();
+  });
+
+  body.addEventListener('change', e => {
+    if (!state.editing) return;
+    const t = e.target, u = state.editing.unit;
+    if (t.id === 'd_modality'){
+      u.modality = t.value;
+      const units = UNIT_MATRIX[u.direction][u.modality] || [];
+      if (!units.includes(u.unit)) u.unit = units[0];
+      if (u.strategy === 'cache' && !(u.direction==='input'&&u.modality==='text'&&u.unit==='token')) u.strategy = 'fixed';
+      renderDrawerBody();
+    } else if (t.id === 'd_unit'){
+      u.unit = t.value;
+      if (u.strategy === 'cache' && !(u.direction==='input'&&u.modality==='text'&&u.unit==='token')) u.strategy = 'fixed';
+      renderDrawerBody();
+    } else if (t.id === 'd_strategy'){
+      u.strategy = t.value;
+      renderDrawerBody();
+    } else if (t.name === 'p_tierMode'){
+      u.tierMode = t.value;
+      renderPreview();
+    } else if (t.id === 'p_fallbackBehavior'){
+      u.fallbackBehavior = t.value;
+      renderDrawerBody();
+    } else if (t.id === 'p_conditions_enabled'){
+      u.conditions_enabled = t.checked;
+      renderDrawerBody();
+    } else if (t.id === 'p_conditionLogic'){
+      u.conditionLogic = t.value;
+    } else if (t.classList.contains('cond-operator')){
+      const i=+t.dataset.i; u.conditions[i].operator = t.value;
+    } else if (t.classList.contains('ttl-ttl')){
+      const i=+t.dataset.i; u.cache.writeTtlPricing[i].ttl = t.value;
+    }
+    updateDrawerFooter();
+    renderPreview();
+  });
+
+  body.addEventListener('click', e => {
+    const btn = e.target.closest('[data-action]');
+    if (!btn || !state.editing) return;
+    const action = btn.dataset.action;
+    const u = state.editing.unit;
+    if (action === 'setDir'){
+      setDirection(btn.dataset.dir);
+    } else if (action === 'addTier'){
+      const last = u.tiers[u.tiers.length-1];
+      if (last.upTo === null){ toast('请先填写当前最后一档的上限','error'); return; }
+      u.tiers.push({upTo:null, price:null});
+      renderDrawerBody();
+    } else if (action === 'delTier'){
+      const i=+btn.dataset.i;
+      if (u.tiers.length>1){ u.tiers.splice(i,1); renderDrawerBody(); }
+    } else if (action === 'addLookup'){
+      u.lookupTable.push({key:'', price:null});
+      renderDrawerBody();
+    } else if (action === 'delLookup'){
+      const i=+btn.dataset.i;
+      if (u.lookupTable.length>1){ u.lookupTable.splice(i,1); renderDrawerBody(); }
+    } else if (action === 'addTtl'){
+      u.cache.writeTtlPricing.push({ttl:'5m', price:null});
+      renderDrawerBody();
+    } else if (action === 'delTtl'){
+      const i=+btn.dataset.i;
+      u.cache.writeTtlPricing.splice(i,1); renderDrawerBody();
+    } else if (action === 'addCond'){
+      u.conditions.push({param:'', operator:'eq', value:''});
+      renderDrawerBody();
+    } else if (action === 'delCond'){
+      const i=+btn.dataset.i;
+      u.conditions.splice(i,1); renderDrawerBody();
+    }
+  });
+}
+
+function saveDrawer(close){
+  if (!state.editing) return;
+  const u = state.editing.unit;
+  const v = validateUnit(u);
+  if (v.errors.length){
+    toast('请先修正抽屉内的错误','error');
+    updateDrawerFooter();
+    return;
+  }
+  if (state.editing.index === null){
+    state.pricingUnits.push(u);
+  } else {
+    state.pricingUnits[state.editing.index] = u;
+  }
+  markDirty();
+  renderPricingList();
+  renderPreview();
+  if (close){
+    closeDrawer();
+    toast('计价单元已保存');
+  } else {
+    const prev = u;
+    state.editing = {index:null, unit: defaultUnit({
+      direction: prev.direction, modality: prev.modality, unit: prev.unit, strategy: prev.strategy
+    })};
+    renderDrawerBody();
+    toast('已保存，可继续添加');
+  }
+}
+
+/* ========== 校验 ========== */
+function validateUnit(u){
+  const errors = [], warnings = [];
+  if (u.direction === 'request'){
+    if (u.price == null || u.price <= 0) errors.push('请填写有效的按次单价');
+    return {errors, warnings};
+  }
+  if (u.strategy === 'fixed'){
+    if (u.price == null || u.price <= 0) errors.push('请填写有效的单价');
+  } else if (u.strategy === 'tiered'){
+    if (!u.tiers.length) errors.push('至少需要一个档位');
+    u.tiers.forEach((t,i)=>{
+      const last = i === u.tiers.length-1;
+      if (!last){
+        if (t.upTo == null || t.upTo <= 0) errors.push(`第 ${i+1} 档上限无效`);
+        else if (i>0 && t.upTo <= u.tiers[i-1].upTo) errors.push(`第 ${i+1} 档上限必须大于上一档`);
+      }
+      if (t.price == null || t.price <= 0) errors.push(`第 ${i+1} 档单价无效`);
+    });
+  } else if (u.strategy === 'lookup'){
+    if (!u.lookupKey) errors.push('请填写参数名');
+    if (!u.lookupTable.length) errors.push('至少需要一条映射');
+    const seen = {};
+    u.lookupTable.forEach((r,i)=>{
+      if (!r.key) errors.push(`第 ${i+1} 行参数取值不能为空`);
+      else if (seen[r.key]) errors.push(`参数取值 "${r.key}" 重复`);
+      seen[r.key] = true;
+      if (r.price == null || r.price <= 0) errors.push(`第 ${i+1} 行单价无效`);
+    });
+    if (u.fallbackBehavior === 'use_fallback' && (u.fallbackPrice == null || u.fallbackPrice <= 0))
+      errors.push('请填写兜底单价');
+  } else if (u.strategy === 'cache'){
+    if (u.price == null || u.price <= 0) errors.push('请填写普通输入单价');
+    if (u.cache.readPrice == null || u.cache.readPrice < 0) errors.push('请填写缓存读取单价');
+    if (u.cache.writePrice != null && u.cache.writePrice < 0) errors.push('缓存写入单价不能为负');
+    if (u.cache.readPrice != null && u.price != null && u.cache.readPrice >= u.price)
+      warnings.push('缓存读取单价不低于普通输入单价，请确认');
+  }
+  return {errors, warnings};
+}
+
+function validateAll(){
+  const errors = [], warnings = [];
+  // 基础信息
+  if (!state.model.model_id) errors.push({msg:'请填写模型 ID', target:{type:'field', key:'model_id'}});
+  else if (!/^[a-zA-Z0-9_-]{2,64}$/.test(state.model.model_id)) errors.push({msg:'模型 ID 格式不正确（字母数字下划线连字符，2–64 位）', target:{type:'field', key:'model_id'}});
+  if (!state.model.display_name) errors.push({msg:'请填写显示名称', target:{type:'field', key:'display_name'}});
+  if (!state.model.provider) errors.push({msg:'请选择供应商', target:{type:'field', key:'provider'}});
+  if (!state.model.endpoint) errors.push({msg:'请填写 API Endpoint', target:{type:'field', key:'endpoint'}});
+  else if (!/^https?:\/\/.+/.test(state.model.endpoint)) errors.push({msg:'Endpoint 必须是合法 URL', target:{type:'field', key:'endpoint'}});
+  if (!state.model.input_modalities.length) errors.push({msg:'请至少选择一种输入模态', target:{type:'field', key:'input_modalities'}});
+  if (!state.model.output_modalities.length) errors.push({msg:'请至少选择一种输出模态', target:{type:'field', key:'output_modalities'}});
+
+  // 计价单元
+  if (state.pricingUnits.length === 0)
+    errors.push({msg:'启用模型至少需要一条计价单元', target:{type:'pricing-empty'}});
+
+  state.pricingUnits.forEach((u,i)=>{
+    const v = validateUnit(u);
+    v.errors.forEach(e=>errors.push({msg:`第 ${i+1} 条计价单元：${e}`, target:{type:'unit', index:i}}));
+  });
+
+  // 重复检查
+  const seen = {};
+  state.pricingUnits.forEach((u,i)=>{
+    const key = [u.direction,u.modality,u.unit,u.strategy,u.lookupKey||'',u.conditions_enabled?JSON.stringify(u.conditions):''].join('|');
+    if (seen[key] !== undefined)
+      errors.push({msg:`第 ${i+1} 条与第 ${seen[key]+1} 条计价单元重复`, target:{type:'unit', index:i}});
+    else seen[key] = i;
+  });
+
+  // cache 与 fixed 冲突
+  const cacheIdx = [], fixedIdx = [];
+  state.pricingUnits.forEach((u,i)=>{
+    if (u.direction==='input'&&u.modality==='text'&&u.unit==='token'){
+      if (u.strategy==='cache') cacheIdx.push(i);
+      else if (u.strategy==='fixed') fixedIdx.push(i);
+    }
+  });
+  if (cacheIdx.length && fixedIdx.length){
+    const all = [...cacheIdx, ...fixedIdx];
+    errors.push({msg:'普通输入定价与含缓存定价不能同时存在，请合并为含缓存定价', target:{type:'units', indexes:all}});
+  }
+
+  return {errors, warnings};
+}
+
+/* ========== 错误汇总 ========== */
+function showErrorSummary(result){
+  const el = $('#errorSummary');
+  const total = result.errors.length + result.warnings.length;
+  $('#errorSummaryText').textContent = `保存失败：${result.errors.length} 个错误，${result.warnings.length} 个警告`;
+  $('#errorSummaryBody').innerHTML = [
+    ...result.errors.map(e=>`<div class="err-item"><span>●</span><span>${e.msg}</span><span class="loc" data-target='${JSON.stringify(e.target)}'>定位</span></div>`),
+    ...result.warnings.map(w=>`<div class="err-item warn"><span>▲</span><span>${w.msg||w}</span></div>`)
+  ].join('');
+  el.classList.remove('hidden');
+  $('#errorSummaryBody').classList.remove('hidden');
+  $('#errorSummaryHeader').classList.add('open');
+  $('#errorSummaryBody').querySelectorAll('.loc').forEach(link=>{
+    link.onclick = () => {
+      const target = JSON.parse(link.dataset.target);
+      locateTarget(target);
+    };
+  });
+}
+function hideErrorSummary(){
+  $('#errorSummary').classList.add('hidden');
+  $('#errorSummaryBody').classList.add('hidden');
+  $('#errorSummaryHeader').classList.remove('open');
+}
+function locateTarget(target){
+  if (target.type === 'field'){
+    const el = document.querySelector(`[data-field="${target.key}"]`);
+    if (el){ el.scrollIntoView({behavior:'smooth',block:'center'}); el.style.transition='background .3s'; el.style.background='#fef3c7'; setTimeout(()=>el.style.background='',1500); }
+  } else if (target.type === 'pricing-empty'){
+    $('#section-pricing').scrollIntoView({behavior:'smooth',block:'center'});
+  } else if (target.type === 'unit'){
+    openDrawer(target.index);
+  } else if (target.type === 'units'){
+    target.indexes.forEach((idx,k)=>setTimeout(()=>openDrawer(idx),k*300));
+  }
+}
+
+/* ========== 保存 ========== */
+function save(enable){
+  const result = validateAll();
+  if (result.errors.length){
+    showErrorSummary(result);
+    toast(`保存失败：${result.errors.length} 个错误`,'error');
+    return;
+  }
+  hideErrorSummary();
+  state.model.status = enable ? 'enabled' : 'draft';
+  state.dirty = false;
+  $('#saveStatus').textContent = '所有更改已保存';
+  $('#saveStatus').classList.remove('dirty');
+  toast(enable ? '已保存并启用' : '草稿已保存','success');
+}
+function markDirty(){
+  state.dirty = true;
+  $('#saveStatus').textContent = '有未保存的更改';
+  $('#saveStatus').classList.add('dirty');
+}
+
+/* ========== 模板 ========== */
+function openTemplate(){
+  state.templateSelection = null;
+  renderTemplateList();
+  $('#templateOverlay').classList.remove('hidden');
+}
+function closeTemplate(){
+  $('#templateOverlay').classList.add('hidden');
+}
+function renderTemplateList(){
+  const el = $('#templateList');
+  el.innerHTML = TEMPLATES.map((t,i)=>`<label class="template-card ${state.templateSelection===t.id?'selected':''}" data-id="${t.id}">
+    <input type="radio" name="tmpl" value="${t.id}" ${state.templateSelection===t.id?'checked':''}>
+    <div>
+      <div class="t-name">${t.name}</div>
+      <div class="t-desc">${t.desc} · ${t.units.length} 条计价单元</div>
+    </div>
+  </label>`).join('');
+  el.querySelectorAll('.template-card').forEach(card=>{
+    card.onclick = () => {
+      state.templateSelection = card.dataset.id;
+      renderTemplateList();
+    };
+  });
+}
+function importTemplate(){
+  if (!state.templateSelection){ toast('请选择一个模板','error'); return; }
+  const tpl = TEMPLATES.find(t=>t.id===state.templateSelection);
+  if (!tpl) return;
+  tpl.units.forEach(p=>state.pricingUnits.push(normalizeUnit(p)));
+  closeTemplate();
+  markDirty();
+  renderPricingList();
+  renderPreview();
+  toast(`已导入 ${tpl.units.length} 条计价单元`);
+}
+
+/* ========== 确认弹窗 ========== */
+let confirmCallback = null;
+function confirmDialog(title, body, onOk){
+  $('#confirmTitle').textContent = title;
+  $('#confirmBody').textContent = body;
+  confirmCallback = onOk;
+  $('#confirmOverlay').classList.remove('hidden');
+}
+function closeConfirm(){
+  $('#confirmOverlay').classList.add('hidden');
+  confirmCallback = null;
+}
+
+/* ========== Toast ========== */
+function toast(msg, type){
+  const el = document.createElement('div');
+  el.className = 'toast ' + (type||'');
+  el.textContent = msg;
+  $('#toastContainer').appendChild(el);
+  setTimeout(()=>{ el.style.opacity='0'; el.style.transition='opacity .3s'; setTimeout(()=>el.remove(),300); }, 2500);
+}
+function toastWithAction(msg, actionText, onAction){
+  const el = document.createElement('div');
+  el.className = 'toast';
+  el.innerHTML = `<span>${msg}</span><span class="toast-action">${actionText}</span>`;
+  el.querySelector('.toast-action').onclick = () => { onAction(); el.remove(); };
+  $('#toastContainer').appendChild(el);
+  setTimeout(()=>{ if (el.parentNode){ el.style.opacity='0'; el.style.transition='opacity .3s'; setTimeout(()=>el.remove(),300); } }, 5000);
+}
+
+/* ========== 全局事件 ========== */
+function bindGlobalEvents(){
+  $('#btnAddUnit').onclick = () => openDrawer(null);
+  $('#btnTemplate').onclick = openTemplate;
+
+  $('#btnCancel').onclick = () => {
+    if (state.dirty) confirmDialog('确认离开','当前页面有未保存的更改，离开后将丢失。确定离开？',()=>{ state.dirty=false; toast('已取消（未实际跳转）'); });
+    else toast('已取消（未实际跳转）');
+  };
+  $('#btnDraft').onclick = () => save(false);
+  $('#btnSaveEnable').onclick = () => save(true);
+
+  $('#drawerClose').onclick = () => { if (state.dirty) closeDrawer(); else closeDrawer(); };
+  $('#drawerCancel').onclick = closeDrawer;
+  $('#drawerOverlay').onclick = closeDrawer;
+  $('#drawerSave').onclick = () => saveDrawer(true);
+  $('#drawerSaveContinue').onclick = () => saveDrawer(false);
+  $('#drawerEnabled').onchange = e => { if (state.editing) state.editing.unit.enabled = e.target.checked; };
+
+  $('#templateClose').onclick = closeTemplate;
+  $('#templateCancel').onclick = closeTemplate;
+  $('#templateImport').onclick = importTemplate;
+  $('#templateOverlay').onclick = e => { if (e.target.id === 'templateOverlay') closeTemplate(); };
+
+  $('#confirmCancel').onclick = closeConfirm;
+  $('#confirmOk').onclick = () => { const cb = confirmCallback; closeConfirm(); if (cb) cb(); };
+  $('#confirmOverlay').onclick = e => { if (e.target.id === 'confirmOverlay') closeConfirm(); };
+
+  $('#errorSummaryHeader').onclick = () => {
+    $('#errorSummaryBody').classList.toggle('hidden');
+    $('#errorSummaryHeader').classList.toggle('open');
+  };
+
+  $('#btnCopyPreview').onclick = () => {
+    const text = state.pricingUnits.map(u=>renderUnitPreview(u)).join('\n');
+    if (navigator.clipboard) navigator.clipboard.writeText(text).then(()=>toast('价目表已复制','success')).catch(()=>toast('复制失败','error'));
+    else toast('当前环境不支持剪贴板','error');
+  };
+
+  $('#btnExport').onclick = () => {
+    const data = {model: state.model, pricing_units: state.pricingUnits};
+    const blob = new Blob([JSON.stringify(data,null,2)],{type:'application/json'});
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = (state.model.model_id || 'model') + '-config.json';
+    a.click();
+    URL.revokeObjectURL(a.href);
+    toast('配置已导出');
+  };
+
+  // 锚点高亮
+  const sections = ['section-base','section-pricing','section-preview'];
+  window.addEventListener('scroll', () => {
+    let current = sections[0];
+    sections.forEach(id=>{
+      const el = document.getElementById(id);
+      if (el && el.getBoundingClientRect().top < 120) current = id;
+    });
+    $$('.anchor').forEach(a=>a.classList.toggle('active', a.getAttribute('href') === '#'+current));
+  }, {passive:true});
+
+  // 离开确认
+  window.addEventListener('beforeunload', e => {
+    if (state.dirty){ e.preventDefault(); e.returnValue = ''; }
+  });
+}
+
+/* ========== 初始化 ========== */
+function init(){
+  renderBaseForm();
+  renderPricingList();
+  renderPreview();
+  bindDrawerEvents();
+  bindGlobalEvents();
+}
+init();
+</script>
+</body>
+</html>

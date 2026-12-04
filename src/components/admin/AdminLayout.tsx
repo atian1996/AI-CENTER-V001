@@ -20,6 +20,7 @@ import {
   ModelCallsAdminView,
   ModelStatsAdminView
 } from './model/ModelAdminViews';
+import { ModelUsageLogsAdminView } from './model/ModelUsageLogsAdminView';
 import { TrainingAdminView } from './training/TrainingAdminView';
 import { TrainingClassAdminView } from './training/TrainingClassAdminView';
 import { HomeConfigAdminView } from './home/HomeConfigAdminView';
@@ -120,7 +121,7 @@ export const AdminLayout: React.FC = () => {
   const isComputeSubMenu = activeAdminMenu.startsWith('compute_');
   const isAgentSubMenu = ['agent_list', 'agent_calls', 'agent_stats'].includes(activeAdminMenu);
   const isDatasetSubMenu = ['dataset_list', 'dataset_audit', 'dataset_stats'].includes(activeAdminMenu);
-  const isModelSubMenu = ['model_list', 'model_calls', 'model_stats'].includes(activeAdminMenu);
+  const isModelSubMenu = ['model_list', 'model_usage_logs', 'model_calls', 'model_stats'].includes(activeAdminMenu);
   const isSkillSubMenu = ['skill_list', 'skill_audit'].includes(activeAdminMenu);
   const isCommunitySubMenu = ['community_audit', 'community_post', 'community_comment', 'community_stats'].includes(activeAdminMenu);
   const isTrainingSubMenu = ['training_admin', 'training_class_admin'].includes(activeAdminMenu);
@@ -198,6 +199,11 @@ export const AdminLayout: React.FC = () => {
           id: 'model_list' as AdminMenuKey,
           label: '模型管理',
           icon: <Cpu className="w-3.5 h-3.5" />
+        },
+        {
+          id: 'model_usage_logs' as AdminMenuKey,
+          label: '使用日志',
+          icon: <FileText className="w-3.5 h-3.5" />
         },
         {
           id: 'model_calls' as AdminMenuKey,
@@ -418,6 +424,13 @@ export const AdminLayout: React.FC = () => {
           subtitle: '维护模型基本信息、接入网关URL、认证凭证、多模态规格及阶梯计费规则',
           category: '模型管理',
           crumb: ['后台管理', '模型管理', '模型管理']
+        };
+      case 'model_usage_logs':
+        return {
+          title: '使用日志',
+          subtitle: '查看全站用户的模型调用用量、渠道调度链路、Token 消耗与额度变动明细，支持按用户与渠道多维检索及 CSV 导出',
+          category: '模型管理',
+          crumb: ['后台管理', '模型管理', '使用日志']
         };
       case 'model_calls':
         return {
@@ -880,8 +893,9 @@ export const AdminLayout: React.FC = () => {
               <DatasetAdminViews activeSubMenu={activeAdminMenu} />
             )}
 
-            {/* 模型管理 3 大核心模块 */}
+            {/* 模型管理核心模块 */}
             {activeAdminMenu === 'model_list' && <ModelListAdminView />}
+            {activeAdminMenu === 'model_usage_logs' && <ModelUsageLogsAdminView />}
             {activeAdminMenu === 'model_calls' && <ModelCallsAdminView />}
             {activeAdminMenu === 'model_stats' && <ModelStatsAdminView />}
 

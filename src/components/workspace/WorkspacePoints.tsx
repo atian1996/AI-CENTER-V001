@@ -50,10 +50,8 @@ export const WorkspacePoints: React.FC = () => {
 
   const currentBalance = user.balance ?? 25800.00;
   const currentPoints = user.points ?? 15000;
-  const pointsWorthRmb = (currentPoints * 0.01).toFixed(2);
   const frozenBalance = user.frozenBalance ?? 0;
   const frozenPoints = user.frozenPoints ?? 0;
-  const frozenPointsWorthRmb = (frozenPoints * 0.01).toFixed(2);
 
   // Handle Daily Checkin via global AppContext
   const handleCheckIn = () => {
@@ -171,9 +169,6 @@ export const WorkspacePoints: React.FC = () => {
                   <span className="text-3xl sm:text-4xl font-bold tracking-tight text-white font-mono tabular-nums">
                     {currentPoints.toLocaleString()}
                   </span>
-                  <span className="text-sm font-medium text-[#A3A3A3] font-mono tabular-nums">
-                    （=¥{pointsWorthRmb}）
-                  </span>
                 </div>
               </div>
 
@@ -183,14 +178,11 @@ export const WorkspacePoints: React.FC = () => {
                   <strong className="text-white font-mono font-semibold tabular-nums">
                     {frozenPoints.toLocaleString()} 积分
                   </strong>
-                  <span className="text-[#A3A3A3] text-[10px] font-mono tabular-nums">(=¥{frozenPointsWorthRmb})</span>
                 </span>
                 <span className="text-white/20">·</span>
                 <span className="px-1.5 py-0.5 rounded bg-white/10 text-[#E5E5E5] text-[10px] font-medium">
                   发布任务托管
                 </span>
-                <span className="text-white/20">·</span>
-                <span className="text-[#D4D4D4]">1积分=¥0.01 抵扣</span>
               </div>
             </div>
 
@@ -633,12 +625,6 @@ export const WorkspacePoints: React.FC = () => {
             </div>
 
             <div className="text-xs space-y-4 text-slate-600 leading-relaxed font-medium">
-              <div className="p-3.5 rounded-2xl bg-amber-50 border border-amber-200/80 text-amber-900 font-bold">
-                <div className="flex items-center gap-1.5 text-xs text-amber-900 font-black">
-                  <Sparkles className="w-4 h-4 text-amber-600 shrink-0" />
-                  <span>1 积分 = ¥0.01 元人民币，用于消费抵扣</span>
-                </div>
-              </div>
 
               {/* 积分获取规则表格 */}
               <div className="space-y-2">
@@ -705,7 +691,6 @@ export const WorkspacePoints: React.FC = () => {
               <div className="space-y-1.5 pt-1 text-slate-600">
                 <div className="font-extrabold text-slate-900 text-xs">使用、抵扣与资产冻结规则说明</div>
                 <ul className="space-y-1.5 list-disc pl-4 text-[11px] text-slate-600">
-                  <li><strong>积分价值：</strong>1 积分等额折算 ¥0.01 元，可直接抵扣消费金额。</li>
                   <li><strong>积分有效期：</strong>平台赠送及赚取的积分长期有效，不设过期时间。</li>
                   <li><strong>任务发布冻结资金与积分：</strong>在任务大厅发布悬赏任务时，预扣的现金赏金与积分奖励自动转入【冻结资金】与【冻结积分】托管池。在任务处于审核中或进行中期间，冻结资产不可挪用；任务验收通过后自动向接单开发者发放结算；若任务审核被驳回或取消，冻结的资金与积分将全额原路退还至您的账户。</li>
                 </ul>

@@ -24,6 +24,7 @@ export type WorkspaceSubTab =
   | 'community'
   | 'calls' 
   | 'apikeys' 
+  | 'dashboard'
   | 'notifications' 
   | 'settings';
 
@@ -248,13 +249,88 @@ export interface AgentSubscriptionItem {
   subscribedAt: string;
 }
 
-// 计费规则
+// 计费规则（兼容旧版）
 export interface ModelBillingRule {
   id: string;
   modality: '文本' | '图像' | '音频' | '视频' | string; // 适用模态（来自输入/输出模态并集）
   direction: '输入' | '输出'; // 计费方向
   unit: 'Token（按M tokens）' | '字符（按千字符）' | '张数' | '秒数' | string; // 计价单位
   price?: number; // 价格（不填或0为免费，支持4位小数）
+}
+
+// 新版结构化计价单元类型
+export type ModelPricingDirection = 'input' | 'output' | 'request';
+export type ModelPricingModality =
+  | 'text'
+  | 'image'
+  | 'audio'
+  | 'video'
+  | 'embedding'
+  | 'file'
+  | 'request';
+export type ModelPricingUnitType =
+  | 'token'
+  | 'image'
+  | 'megapixel'
+  | 'second'
+  | 'character'
+  | 'request';
+export type ModelPricingStrategy = 'fixed' | 'tiered' | 'lookup' | 'cache';
+export type ModelCategoryType =
+  | 'chat'
+  | 'embedding'
+  | 'image'
+  | 'tts'
+  | 'asr'
+  | 'video'
+  | 'rerank'
+  | 'other';
+
+export interface ModelPricingTier {
+  upTo: number | null;
+  price: number | null;
+}
+
+export interface ModelPricingLookupRow {
+  key: string;
+  price: number | null;
+}
+
+export interface ModelPricingTtlRow {
+  ttl: '5m' | '1h' | 'custom' | string;
+  price: number | null;
+}
+
+export interface ModelPricingCondition {
+  param: string;
+  operator: 'eq' | 'ne' | 'gt' | 'lt' | 'gte' | 'lte' | 'in' | 'not_in';
+  value: string;
+}
+
+export interface ModelPricingUnit {
+  id: string;
+  enabled: boolean;
+  direction: ModelPricingDirection;
+  modality: ModelPricingModality;
+  unit: ModelPricingUnitType;
+  granularity: number | null;
+  strategy: ModelPricingStrategy;
+  price: number | null;
+  tierMode: 'volume' | 'graduated';
+  tiers: ModelPricingTier[];
+  lookupKey: string;
+  lookupTable: ModelPricingLookupRow[];
+  fallbackBehavior: 'use_fallback' | 'reject' | 'zero';
+  fallbackPrice: number | null;
+  cache: {
+    readPrice: number | null;
+    writePrice: number | null;
+    writeTtlPricing: ModelPricingTtlRow[];
+  };
+  conditions_enabled: boolean;
+  conditions: ModelPricingCondition[];
+  conditionLogic: 'AND' | 'OR';
+  note: string;
 }
 
 // 模型
@@ -274,6 +350,10 @@ export interface ModelItem {
   totalRevenue?: number; // 累计营收 (元)
   protocol?: string; // 如 'Chat Completions'
   protocols?: string[]; // 支持协议 多选: ['Chat Completions', 'Responses', 'Gemini', 'Anthropic']
+  modelType?: ModelCategoryType; // 模型类型：chat / embedding / image / tts / asr / video / rerank / other
+  capabilities?: string[]; // 能力声明：stream / function_call / json_mode / vision / audio_input / video_input / cache / batch
+  visibility?: 'public' | 'hidden' | 'private' | 'group'; // 可见性：public(公开) / hidden(隐藏)
+  sortWeight?: number; // 排序权重
   modalities?: string[]; // 模型模态 多选: ['文本', '图像', '音频', '视频', '向量']
   inputModalities?: string[]; // 输入模态 多选: ['文本', '图像', '音频', '视频']
   outputModalities?: string[]; // 输出模态 多选: ['文本', '图像', '音频', '视频', '向量']
@@ -283,25 +363,27 @@ export interface ModelItem {
   maxOutputTokens?: number; // 最大输出Tokens 如 131072
   
   // 接入配置
-  deploymentProvider?: string; // 部署服务商，如 '官方原生直连', '阿里云百炼', '火山引擎', '百度智能云千帆', '腾讯云 TI-ONE', '华为云 ModelArts', '天翼云智算', '私有化部署 (vLLM/Ollama)'
-  providerCredentials?: Record<string, any>; // 各部署服务商专属接入凭证
-  apiUrl?: string; // 模型的调用接口URL
+  deploymentProvider?: string; // 部署服务商（历史兼容字段）
+  providerCredentials?: Record<string, any>; // 历史兼容字段
+  apiUrl?: string; // 模型的调用接口URL (API Endpoint)
   authType?: '无认证' | 'API Key' | 'Bearer Token' | string; // 认证方式
   authCredential?: string; // 认证凭证
   timeoutSeconds?: number; // 超时时间（秒，默认30）
 
   // 计费规则
   billingRules?: ModelBillingRule[];
-  billingRuleSummary?: string; // 摘要，如“输入文本¥9/M tokens，输出文本¥27/M tokens”
+  pricingUnits?: ModelPricingUnit[]; // 新版结构化计价单元列表
+  billingRuleSummary?: string; // 摘要
 
   // 状态与协议
   status?: '已上架' | '已下架' | '草稿';
-  hasFreeTrial?: boolean; // 是否提供免费体验
-  freeTrialUrl?: string; // 免费体验地址
-  trialCountLimit?: number; // 每日在线体验次数限制（默认5次，设置为0时前台置灰）
+  hasFreeTrial?: boolean; // 历史兼容字段
+  freeTrialUrl?: string; // 历史兼容字段
+  trialCountLimit?: number; // 历史兼容字段
 
-  // API文档与代码示例
-  apiDocContent?: string; // Markdown 文档
+  // 文档说明（对应前台模型详情「模型介绍」「API文档」Tab）
+  introDocContent?: string; // 模型介绍 Markdown 文档
+  apiDocContent?: string; // API文档 Markdown 文档
   codeCurl?: string; // curl 代码示例
   codePython?: string; // Python 代码示例
   codeNode?: string; // Node.js 代码示例
@@ -1054,18 +1136,31 @@ export interface CommunityCommentItem {
 }
 
 // API Key 管理
+export type ApiKeyStatus = 'enabled' | 'disabled' | 'expired' | 'exhausted';
+
 export interface ApiKeyItem {
   id: string;
   name: string;
-  prefix: string;
-  keySecret?: string;
-  scope: string; // 'Full Access' | 'Read Only'
-  dailyLimit: number;
-  usedToday: number;
-  totalCalls: number;
-  createdAt: string;
-  lastUsedAt: string;
-  status: 'active' | 'revoked';
+  keySecret: string; // 完整 sk- 开头凭证
+  status: ApiKeyStatus;
+  unlimitedQuota: boolean;
+  remainQuota: number; // 剩余额度 ($)
+  usedQuota: number; // 已用额度 ($)
+  group: string; // '' 表示未指定(继承用户分组)，或 'auto' / 'default' / 'vip' / 'svip'
+  autoGroupOrder?: string[]; // auto 分组自定义尝试顺序（空数组表示继承全局 Auto 顺序）
+  crossGroupRetry?: boolean; // auto 分组跨分组重试开关
+  models: string[]; // 模型限制，空数组表示无限制
+  ipAllowlist: string[]; // IP 白名单（支持 CIDR），空数组表示无限制
+  allowQueryUserQuota: boolean; // 允许查询用户额度
+  createdAt: string; // YYYY-MM-DD HH:mm:ss
+  lastUsedAt: string; // YYYY-MM-DD HH:mm:ss
+  expiredAt: string | null; // null 表示永不过期，否则 YYYY-MM-DD HH:mm:ss
+  // 兼容旧字段
+  prefix?: string;
+  scope?: string;
+  dailyLimit?: number;
+  usedToday?: number;
+  totalCalls?: number;
 }
 
 // API 调用记录
@@ -1251,6 +1346,7 @@ export type AdminMenuKey =
   | 'dataset_audit'       // 数据集管理 - 数据集审核
   | 'dataset_stats'       // 数据集管理 - 数据集使用统计
   | 'model_list'          // 模型管理 - 模型管理与计费配置
+  | 'model_usage_logs'    // 模型管理 - 使用日志（管理员全局视图）
   | 'model_calls'         // 模型管理 - 模型调用记录
   | 'model_stats'         // 模型管理 - 模型使用统计
   | 'skill_list'          // Skill管理 - 列表及配置

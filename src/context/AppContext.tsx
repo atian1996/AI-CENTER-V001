@@ -419,6 +419,7 @@ interface AppContextType {
   gpuInstances: GPUInstance[];
   posts: FeedPost[];
   apiKeys: ApiKeyItem[];
+  setApiKeys: React.Dispatch<React.SetStateAction<ApiKeyItem[]>>;
   createApiKey: (nameOrItem: string | Omit<ApiKeyItem, 'id'>, scope?: string, limit?: number) => void;
   revokeApiKey: (id: string) => void;
 
@@ -691,7 +692,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const hasCheckedInToday = lastCheckInDate === formatTodayDate();
   const [pointRecords, setPointRecords] = useSyncedStorage<PointRecord[]>('xctf_point_records_v1', mockPointRecords);
   const [accountTransactions, setAccountTransactions] = useSyncedStorage<AccountTransaction[]>(
-    'xctf_account_transactions_v1',
+    'xctf_account_transactions_v2',
     mockAccountTransactions
   );
   const [onboardingTasks, setOnboardingTasks] = useState<OnboardingTask[]>(initialOnboardingTasks);
@@ -963,12 +964,28 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       return m;
     }));
 
-    // 扣减用户账户余额
+    // 扣减用户账户余额并写入模型调用消费流水
     if (newRecord.cost > 0) {
+      const prevBal = user.balance ?? 0;
+      const nextBal = Math.max(0, Number((prevBal - newRecord.cost).toFixed(4)));
       setUser(prev => ({
         ...prev,
         balance: Math.max(0, Number((prev.balance - newRecord.cost).toFixed(4)))
       }));
+      const totalTokens = (newRecord.inputCount || 0) + (newRecord.outputCount || 0);
+      recordAccountTransaction({
+        type: '消费',
+        category: 'expense',
+        detail: `模型调用-${newRecord.modelName} (${newRecord.callType} · ${totalTokens.toLocaleString()} Tokens)`,
+        amountText: `-¥${newRecord.cost.toFixed(4)}`,
+        balanceChangeText: `¥${prevBal.toFixed(2)}→¥${nextBal.toFixed(2)}`,
+        status: '成功',
+        scene: '模型调用',
+        productName: `${newRecord.modelName} · ${newRecord.callType}`,
+        rmbAmount: -newRecord.cost,
+        rmbBalanceAfter: nextBal,
+        pointsAmount: 0
+      });
     }
   };
 
@@ -1665,7 +1682,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         replies: []
       }))
   );
-  const [apiKeys, setApiKeys] = useSyncedStorage<ApiKeyItem[]>('xctf_api_keys_v1', mockApiKeys);
+  const [apiKeys, setApiKeys] = useSyncedStorage<ApiKeyItem[]>('xctf_api_keys_v2', mockApiKeys);
   
   // 算力工坊后台管理状态
   const [computeSpecs, setComputeSpecs] = useSyncedStorage<ComputeSpecItem[]>('xctf_compute_specs_v1', mockComputeSpecs);
@@ -3127,36 +3144,42 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     else if (modalType === 'history') setHistoryModalOpen(true);
   };
 
-  const createApiKey = (nameOrItem: string | Omit<ApiKeyItem, 'id'>, scope?: string, limit?: number) => {
+  const createApiKey = (nameOrItem: string | Omit<ApiKeyItem, 'id'>, _scope?: string, limit?: number) => {
     if (typeof nameOrItem === 'object') {
       const newKey: ApiKeyItem = {
-        id: `key_${Date.now()}`,
+        id: `key_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
         ...nameOrItem
       };
       setApiKeys(prev => [newKey, ...prev]);
     } else {
-      const rawSecret = `qj_sk_${Math.random().toString(36).substring(2, 18)}`;
+      const now = new Date();
+      const pad = (n: number) => String(n).padStart(2, '0');
+      const nowStr = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())} ${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`;
+      const rawSecret = `sk-${Math.random().toString(36).slice(2, 12)}${Math.random().toString(36).slice(2, 12)}${Math.random().toString(36).slice(2, 10)}`;
       const newKey: ApiKeyItem = {
-        id: `key_${Date.now()}`,
+        id: `key_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
         name: nameOrItem,
-        prefix: `qj_sk_${Math.random().toString(36).substring(2, 8)}...`,
         keySecret: rawSecret,
-        scope: scope || 'Full Access',
-        dailyLimit: limit || 10000,
-        usedToday: 0,
-        totalCalls: 0,
-        createdAt: '刚刚',
-        lastUsedAt: '从未使用',
-        status: 'active'
+        status: 'enabled',
+        unlimitedQuota: limit === undefined,
+        remainQuota: limit ?? 10,
+        usedQuota: 0,
+        group: '',
+        models: [],
+        ipAllowlist: [],
+        allowQueryUserQuota: true,
+        createdAt: nowStr,
+        lastUsedAt: nowStr,
+        expiredAt: null
       };
       setApiKeys(prev => [newKey, ...prev]);
     }
-    showToast('成功创建 API Key！');
+    showToast('成功创建 API 密钥！');
   };
 
   const revokeApiKey = (id: string) => {
-    setApiKeys(prev => prev.map(k => k.id === id ? { ...k, status: 'revoked' } : k));
-    showToast('API Key 已撤销失效');
+    setApiKeys(prev => prev.map(k => (k.id === id ? { ...k, status: 'disabled' } : k)));
+    showToast('API 密钥已禁用');
   };
 
   const updateUserProfile = (updates: Partial<UserProfile>) => {
@@ -4768,6 +4791,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       setUserImageAutoCleanupDays,
       posts,
       apiKeys,
+      setApiKeys,
       createApiKey,
       revokeApiKey,
       openModal,
